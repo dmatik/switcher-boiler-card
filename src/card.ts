@@ -6,6 +6,10 @@ import { HomeAssistant, LovelaceCardConfig } from "custom-card-helpers";
 export class SwitcherBoilerCard extends LitElement {
   @state() timerValue: string;
 
+  @state() private _now: number = Date.now();
+
+  private _tickInterval?: number;
+
   @property({ attribute: false }) hass!: HomeAssistant;
   @property({ attribute: false }) config!: LovelaceCardConfig;
 
@@ -14,6 +18,79 @@ export class SwitcherBoilerCard extends LitElement {
   constructor() {
     super();
     this.timerValue = "15";
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    this._syncTickTimer();
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._stopTickTimer();
+  }
+
+  protected updated(): void {
+    this._syncTickTimer();
+  }
+
+  private _isTimestampTimeLeft(): boolean {
+    const entityId = this.config?.time_left;
+    if (!entityId) return false;
+    const stateObj = this.hass?.states?.[entityId];
+    return stateObj?.attributes?.device_class === "timestamp";
+  }
+
+  private _syncTickTimer(): void {
+    if (this._isTimestampTimeLeft()) {
+      this._startTickTimer();
+    } else {
+      this._stopTickTimer();
+    }
+  }
+
+  private _startTickTimer(): void {
+    if (this._tickInterval !== undefined) return;
+    this._tickInterval = window.setInterval(() => {
+      this._now = Date.now();
+    }, 1000);
+  }
+
+  private _stopTickTimer(): void {
+    if (this._tickInterval !== undefined) {
+      window.clearInterval(this._tickInterval);
+      this._tickInterval = undefined;
+    }
+  }
+
+  private _timeLeftDisplay(): string {
+    const entityId = this.config.time_left;
+    const stateObj = this.hass.states[entityId];
+    if (!stateObj) return "";
+    if (stateObj.attributes?.device_class === "timestamp") {
+      return this._formatRemainingTime(stateObj.state, this._now);
+    }
+    return stateObj.state;
+  }
+
+  private _formatRemainingTime(state: string, now: number): string {
+    if (!state || state === "unknown" || state === "unavailable") {
+      return "00:00:00";
+    }
+    const timestamp = Date.parse(state);
+    if (isNaN(timestamp)) {
+      return "00:00:00";
+    }
+    let remaining = Math.floor(timestamp / 1000 - now / 1000);
+    if (remaining < 0) {
+      remaining = 0;
+    }
+    const hours = Math.floor(remaining / 3600);
+    const minutes = Math.floor((remaining % 3600) / 60);
+    const seconds = remaining % 60;
+    return [hours, minutes, seconds]
+      .map((value) => String(value).padStart(2, "0"))
+      .join(":");
   }
 
   static getConfigElement() {
@@ -141,7 +218,7 @@ export class SwitcherBoilerCard extends LitElement {
         !this.config.sensor_1 &&
         !this.config.sensor_2
       ) {
-        displayState = this.hass.states[this.config.time_left].state;
+        displayState = this._timeLeftDisplay();
       }
       if (
         this.config.time_left &&
@@ -149,7 +226,7 @@ export class SwitcherBoilerCard extends LitElement {
         this.config.sensor_2
       ) {
         displayState =
-          this.hass.states[this.config.time_left].state +
+          this._timeLeftDisplay() +
           " • " +
           this.hass.states[this.config.sensor_2].state +
           this.hass.states[this.config.sensor_2].attributes.unit_of_measurement;
@@ -160,7 +237,7 @@ export class SwitcherBoilerCard extends LitElement {
         !this.config.sensor_2
       ) {
         displayState =
-          this.hass.states[this.config.time_left].state +
+          this._timeLeftDisplay() +
           " • " +
           this.hass.states[this.config.sensor_1].state +
           this.hass.states[this.config.sensor_1].attributes.unit_of_measurement;
@@ -171,7 +248,7 @@ export class SwitcherBoilerCard extends LitElement {
         this.config.sensor_2
       ) {
         displayState =
-          this.hass.states[this.config.time_left].state +
+          this._timeLeftDisplay() +
           " • " +
           this.hass.states[this.config.sensor_1].state +
           this.hass.states[this.config.sensor_1].attributes

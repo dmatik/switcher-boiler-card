@@ -79,7 +79,7 @@ The card can be fully configured from HA UI Editor.
 | `entity`             | Switcher switch entity                                                                | yes                              |                                 |
 | `name`               | Card name. Leave empty to take entity friendly name.                                  | no                               | "Boiler"                        |
 | `icon`               | Card icon. Leave empty to take icon from entity.                                      | no                               | "mdi:waves"                     |
-| `time_left`          | Time left sensor entity. Leave empty if you don't want it to be displayed.            | no                               |                                 | 
+| `time_left`          | Time left sensor entity. A duration string sensor (`00:45:00`) is shown verbatim; a `device_class: timestamp` sensor is rendered as a live `HH:MM:SS` countdown. Leave empty if you don't want it to be displayed. | no                               |                                 | 
 | `sensor_1`           | Sensor 1 entity. Displayed only when Switcher is On.                                  | no                               |                                 |
 | `sensor_2`           | Sensor 2 entity. Displayed when Switcher is On and Off.                               | no                               |                                 |
 | `icon_sensor`        | Icon Sensor entity. Displayed when Switcher is On and Off. Must be numeric.           | no                               |                                 |
