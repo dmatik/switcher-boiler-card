@@ -75,6 +75,8 @@ export class SwitcherBoilerCardEditor extends LitElement {
   setConfig(config: LovelaceCardConfig) {
     this._config = {
       ...config,
+      // The card renders `short` when the key is absent, so show that in the UI.
+      time_left_format: config.time_left_format ?? "short",
       timer_values: [
         ...new Set(
           (config.timer_values || ["15", "30", "45", "60"])
