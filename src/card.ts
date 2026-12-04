@@ -68,29 +68,66 @@ export class SwitcherBoilerCard extends LitElement {
     const stateObj = this.hass.states[entityId];
     if (!stateObj) return "";
     if (stateObj.attributes?.device_class === "timestamp") {
-      return this._formatRemainingTime(stateObj.state, this._now);
+      const remaining = this._remainingSeconds(stateObj.state, this._now);
+      return this.config.time_left_format === "hh:mm:ss"
+        ? this._formatDigital(remaining)
+        : this._formatShort(remaining);
     }
     return stateObj.state;
   }
 
-  private _formatRemainingTime(state: string, now: number): string {
+  private _remainingSeconds(state: string, now: number): number | null {
     if (!state || state === "unknown" || state === "unavailable") {
-      return "00:00:00";
+      return null;
     }
     const timestamp = Date.parse(state);
     if (isNaN(timestamp)) {
-      return "00:00:00";
+      return null;
     }
-    let remaining = Math.floor(timestamp / 1000 - now / 1000);
-    if (remaining < 0) {
-      remaining = 0;
-    }
+    return Math.max(0, Math.floor(timestamp / 1000 - now / 1000));
+  }
+
+  private _formatDigital(remaining: number | null): string {
+    if (remaining === null) return "00:00:00";
     const hours = Math.floor(remaining / 3600);
     const minutes = Math.floor((remaining % 3600) / 60);
     const seconds = remaining % 60;
     return [hours, minutes, seconds]
       .map((value) => String(value).padStart(2, "0"))
       .join(":");
+  }
+
+  // Compact representation: "1:05" over an hour, "15 min" under an hour
+  // (rounded up), "45 sec" in the final minute, "--" when expired or unknown.
+  private _formatShort(remaining: number | null): string {
+    if (remaining === null || remaining <= 0) return "--";
+    if (remaining >= 3600) {
+      const hours = Math.floor(remaining / 3600);
+      const minutes = Math.floor((remaining % 3600) / 60);
+      return `${hours}:${String(minutes).padStart(2, "0")}`;
+    }
+    if (remaining >= 60) {
+      const minutes = Math.ceil(remaining / 60);
+      return minutes >= 60 ? "1:00" : this._formatUnit(minutes, "minute");
+    }
+    return this._formatUnit(remaining, "second");
+  }
+
+  // Localized short unit ("15 min", "45 sec"), following the Home Assistant
+  // locale so the label reads correctly in any language.
+  private _formatUnit(value: number, unit: "minute" | "second"): string {
+    const language = this.hass?.locale?.language || navigator.language;
+    try {
+      // "unit" style and short unit display are newer than this repo's TS lib.
+      const options = {
+        style: "unit",
+        unit,
+        unitDisplay: "short",
+      } as unknown as Intl.NumberFormatOptions;
+      return new Intl.NumberFormat(language, options).format(value);
+    } catch {
+      return `${value} ${unit === "minute" ? "min" : "sec"}`;
+    }
   }
 
   static getConfigElement() {
@@ -104,6 +141,7 @@ export class SwitcherBoilerCard extends LitElement {
       entity: "",
       icon: "",
       time_left: "",
+      time_left_format: "short",
       sensor_1: "",
       sensor_2: "",
       icon_sensor: "",

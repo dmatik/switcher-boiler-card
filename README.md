@@ -23,6 +23,7 @@ Welcome to our [Smart Home Israel](https://discord.gg/ayZ3Kkg) Discord channel t
 
 -   Fully supports HA UI Editor (no need to edit YAML code).
 -   Displays remaining time in state field.
+-   Optional time left sensor: a duration string sensor (`00:45:00`) is shown verbatim, a `device_class: timestamp` sensor is rendered as a live countdown (see `time_left_format`).
 -   Optional additional 2 sensors to display in state field. Sensor 1 to be displayed when Switcher is On. Sensor 2 to be displayed when Switcher is On and Off.
 -   Optional icon sensor, very useful to display water temperature (if you have it installed separatelly), instead if icon.
 -   Optional temperature color thresholds when icon sensor is being used.
@@ -79,7 +80,8 @@ The card can be fully configured from HA UI Editor.
 | `entity`             | Switcher switch entity                                                                | yes                              |                                 |
 | `name`               | Card name. Leave empty to take entity friendly name.                                  | no                               | "Boiler"                        |
 | `icon`               | Card icon. Leave empty to take icon from entity.                                      | no                               | "mdi:waves"                     |
-| `time_left`          | Time left sensor entity. A duration string sensor (`00:45:00`) is shown verbatim; a `device_class: timestamp` sensor is rendered as a live `HH:MM:SS` countdown. Leave empty if you don't want it to be displayed. | no                               |                                 | 
+| `time_left`          | Time left sensor entity. A duration string sensor (`00:45:00`) is shown verbatim; a `device_class: timestamp` sensor is rendered as a live countdown. Leave empty if you don't want it to be displayed. | no                               |                                 |
+| `time_left_format`   | How a `device_class: timestamp` `time_left` is rendered. `short` = `1:05` over an hour, `15 min` under an hour (rounded up), `45 sec` in the final minute; `hh:mm:ss` = full countdown. Ignored for duration-string sensors. | no | `short` | 
 | `sensor_1`           | Sensor 1 entity. Displayed only when Switcher is On.                                  | no                               |                                 |
 | `sensor_2`           | Sensor 2 entity. Displayed when Switcher is On and Off.                               | no                               |                                 |
 | `icon_sensor`        | Icon Sensor entity. Displayed when Switcher is On and Off. Must be numeric.           | no                               |                                 |
@@ -96,7 +98,8 @@ type: custom:switcher-boiler-card
 entity: switch.switcher_touch_d54f
 name: Boiler
 icon: mdi:waves
-time_left: sensor.switcher_touch_d54f_remaining_time
+time_left: sensor.switcher_touch_d54f_shutdown_time
+time_left_format: short
 sensor_1: sensor.switcher_touch_d54f_current
 icon_sensor: sensor.switcher_water_temperature
 color_thresholds: true
