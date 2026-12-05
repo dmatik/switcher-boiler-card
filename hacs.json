@@ -1,5 +1,6 @@
 {
   "name": "Switcher Boiler Card",
   "filename": "switcher-boiler-card.js",
-  "render_readme" : true
+  "render_readme": true,
+  "homeassistant": "2026.2.0"
 }
