@@ -34,6 +34,8 @@ Welcome to our [Smart Home Israel](https://discord.gg/ayZ3Kkg) Discord channel t
 
 ## Installation
 
+> **Requires Home Assistant `2026.2.0` or newer.**
+
 ### HACS
 
 Switcher Boiler Card is available in [HACS][hacs] (Home Assistant Community Store).
