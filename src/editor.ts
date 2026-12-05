@@ -8,6 +8,18 @@ const SCHEMA = [
   { name: "name", selector: { text: {} } },
   { name: "icon", selector: { icon: {} }, context: { icon_entity: "entity" } },
   { name: "time_left", selector: { entity: { domain: ["sensor"] } } },
+  {
+    name: "time_left_format",
+    selector: {
+      select: {
+        mode: "dropdown",
+        options: [
+          { value: "short", label: "Short (15 min / 45 sec / 1:05)" },
+          { value: "hh:mm:ss", label: "hh:mm:ss" },
+        ],
+      },
+    },
+  },
   { name: "sensor_1", selector: { entity: { domain: ["sensor"] } } },
   { name: "sensor_2", selector: { entity: { domain: ["sensor"] } } },
   { name: "icon_sensor", selector: { entity: { domain: ["sensor"] } } },
@@ -63,6 +75,8 @@ export class SwitcherBoilerCardEditor extends LitElement {
   setConfig(config: LovelaceCardConfig) {
     this._config = {
       ...config,
+      // The card renders `short` when the key is absent, so show that in the UI.
+      time_left_format: config.time_left_format ?? "short",
       timer_values: [
         ...new Set(
           (config.timer_values || ["15", "30", "45", "60"])
@@ -106,6 +120,10 @@ export class SwitcherBoilerCardEditor extends LitElement {
 
           if (field.name === "timer_values") {
             return false;
+          }
+
+          if (field.name === "time_left_format") {
+            return !!this._config.time_left;
           }
 
           return true;
@@ -181,6 +199,8 @@ export class SwitcherBoilerCardEditor extends LitElement {
     switch (name) {
       case "time_left":
         return "Time Left Sensor (Optional)";
+      case "time_left_format":
+        return "Time Left Format (Optional)";
       case "sensor_1":
         return "Sensor 1 - On state (Optional)";
       case "sensor_2":
