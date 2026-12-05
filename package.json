@@ -1,6 +1,6 @@
 {
   "name": "switcher-boiler-card",
-  "version": "1.4.3",
+  "version": "2.0.0",
   "description": "Custom Switcher Boiler Switch card for Home Assistant.",
   "license": "MIT",
   "author": {
@@ -11,7 +11,7 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/dmatik/switcher-boiler-card"
-  },  
+  },
   "targets": {
     "module": {
       "includeNodeModules": true
