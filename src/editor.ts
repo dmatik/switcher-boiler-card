@@ -7,6 +7,16 @@ const SCHEMA = [
   { name: "entity", selector: { entity: { domain: ["switch"] } } },
   { name: "name", selector: { text: {} } },
   { name: "icon", selector: { icon: {} }, context: { icon_entity: "entity" } },
+  {
+    name: "color",
+    selector: {
+      ui_color: {
+        default_color: "red",
+        include_state: true,
+        include_none: false,
+      },
+    },
+  },
   { name: "time_left", selector: { entity: { domain: ["sensor"] } } },
   {
     name: "time_left_format",
@@ -215,6 +225,15 @@ export class SwitcherBoilerCardEditor extends LitElement {
         return "Hot Threshold";
       case "temp_resolution":
         return "Temperature Resolution (Optional)";
+      case "color": {
+        const localized = this.hass.localize(
+          "ui.panel.lovelace.editor.card.tile.color"
+        );
+        const optional = this.hass.localize(
+          "ui.panel.lovelace.editor.card.config.optional"
+        );
+        return localized ? `${localized} (${optional})` : "Color (Optional)";
+      }
       default:
         return `${this.hass.localize(
           `ui.panel.lovelace.editor.card.generic.${name}`
