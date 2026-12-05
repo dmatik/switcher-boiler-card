@@ -1,5 +1,7 @@
 default_config:
 
+switcher_docker_fix:
+
 homeassistant:
   packages: !include_dir_named packages/
 
@@ -7,7 +9,7 @@ automation: !include automations.yaml
 script: !include scripts.yaml
 scene: !include scenes.yaml
 
-lovelace: !include lovelace.yaml
+#lovelace: !include lovelace.yaml
 
 frontend:
   themes: !include_dir_merge_named themes

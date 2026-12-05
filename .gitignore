@@ -10,6 +10,11 @@
 !.hass_dev/views
 !.hass_dev/www
 !.hass_dev/packages
+!.hass_dev/custom_components
+.hass_dev/custom_components/*
+!.hass_dev/custom_components/switcher_docker_fix
+__pycache__/
+*.pyc
 .hass_dev/www/community/*
 
 dist/
