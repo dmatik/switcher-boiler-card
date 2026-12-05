@@ -385,9 +385,7 @@ export class SwitcherBoilerCard extends LitElement {
               class="timer-value"
               .label=${`Timer: ${this.timerValue} min`}
               @click=${this._cycleTimerValue}
-            >
-              ${this.timerValue}
-            </ha-control-button>
+            ><span class="timer-value-text">${this.timerValue}</span></ha-control-button>
           </ha-control-button-group>
         </ha-tile-container>
       </ha-card>
@@ -404,11 +402,7 @@ export class SwitcherBoilerCard extends LitElement {
         ? Math.round(iconSensorValue).toString()
         : iconSensorValue.toFixed(tempResolution);
 
-    return html`
-      <span slot="icon" class="icon-sensor ${resolutionClass}">
-        ${displayValue}°
-      </span>
-    `;
+    return html`<span slot="icon" class="icon-sensor ${resolutionClass}">${displayValue}°</span>`;
   }
 
   private _handleCardAction(event: CustomEvent<{ action?: string }>): void {

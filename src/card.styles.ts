@@ -49,8 +49,15 @@ export default css`
 
   /* Timer value button text */
   ha-control-button.timer-value {
-    font-size: var(--ha-font-size-l, 18px);
+    font-size: 18px;
     font-weight: var(--ha-font-weight-medium, 500);
+    line-height: 1;
+  }
+  .timer-value-text {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
   }
 
   /* Optional numeric temperature text inside ha-tile-icon slot="icon" */
@@ -60,8 +67,13 @@ export default css`
     justify-content: center;
     width: 100%;
     height: 100%;
+    line-height: 1;
+    text-align: center;
+    white-space: nowrap;
+    direction: ltr;
     font-family: var(--ha-font-family-body, "Roboto", sans-serif);
     font-weight: var(--ha-font-weight-medium, 500);
+    font-variant-numeric: tabular-nums;
     letter-spacing: -1px;
     color: var(--tile-icon-color);
     transition: color 180ms ease-in-out;
