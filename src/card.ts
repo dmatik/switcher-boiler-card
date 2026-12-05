@@ -1,17 +1,26 @@
-import { html, LitElement, TemplateResult } from "lit";
+import { html, LitElement, nothing, TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
+import { classMap } from "lit/directives/class-map.js";
+import { styleMap } from "lit/directives/style-map.js";
 import styles from "./card.styles";
 import { HomeAssistant, LovelaceCardConfig } from "custom-card-helpers";
+import {
+  areTileElementsLoaded,
+  ensureTileElementsLoaded,
+} from "./ha-tile-loader";
 
 export class SwitcherBoilerCard extends LitElement {
   @state() timerValue: string;
 
   @state() private _now: number = Date.now();
 
+  @state() private _elementsLoaded: boolean = areTileElementsLoaded();
+
   private _tickInterval?: number;
 
   @property({ attribute: false }) hass!: HomeAssistant;
   @property({ attribute: false }) config!: LovelaceCardConfig;
+  @property({ attribute: false }) layout?: string;
 
   static styles = styles;
 
@@ -23,6 +32,11 @@ export class SwitcherBoilerCard extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     this._syncTickTimer();
+    if (!this._elementsLoaded) {
+      ensureTileElementsLoaded().then(() => {
+        this._elementsLoaded = true;
+      });
+    }
   }
 
   disconnectedCallback(): void {
@@ -130,6 +144,78 @@ export class SwitcherBoilerCard extends LitElement {
     }
   }
 
+  private _computeTileColor(isOn: boolean): string | undefined {
+    if (!isOn) {
+      return undefined;
+    }
+
+    const configuredColor = this.config.color as string | undefined;
+    if (!configuredColor) {
+      return "var(--red-color, #f44336)";
+    }
+    if (configuredColor === "state") {
+      return "var(--state-switch-on-color, var(--state-switch-active-color, var(--state-active-color)))";
+    }
+    if (/^(#|rgb\(|hsl\(|var\()/.test(configuredColor)) {
+      return configuredColor;
+    }
+    return `var(--${configuredColor}-color)`;
+  }
+
+  private _computeThresholdColor(
+    value: number,
+    coldThreshold: number,
+    hotThreshold: number
+  ): string {
+    if (value <= coldThreshold) {
+      return "var(--blue-color, #2196f3)";
+    }
+    if (value <= hotThreshold) {
+      return "var(--orange-color, #ff6f22)";
+    }
+    return "var(--red-color, #f44336)";
+  }
+
+  private _formatSensorReading(entityId?: string): string | null {
+    if (!entityId) return null;
+    const stateObj = this.hass?.states?.[entityId];
+    if (!stateObj) return null;
+    const unit = stateObj.attributes?.unit_of_measurement ?? "";
+    return `${stateObj.state}${unit}`;
+  }
+
+  private _buildDisplayState(isOn: boolean): string {
+    const parts: string[] = [];
+
+    if (isOn) {
+      if (this.config.time_left) {
+        const timeLeft = this._timeLeftDisplay();
+        if (timeLeft) parts.push(timeLeft);
+      }
+      const sensor1 = this._formatSensorReading(this.config.sensor_1);
+      if (sensor1) parts.push(sensor1);
+
+      const sensor2 = this._formatSensorReading(this.config.sensor_2);
+      if (sensor2) parts.push(sensor2);
+
+      if (parts.length === 0) {
+        parts.push(
+          this.hass.localize("component.switch.entity_component._.state.on") ||
+            "on"
+        );
+      }
+    } else {
+      parts.push(
+        this.hass.localize("component.switch.entity_component._.state.off") ||
+          "off"
+      );
+      const sensor2 = this._formatSensorReading(this.config.sensor_2);
+      if (sensor2) parts.push(sensor2);
+    }
+
+    return parts.join(" • ");
+  }
+
   static getConfigElement() {
     return document.createElement("switcher-boiler-card-editor");
   }
@@ -184,279 +270,175 @@ export class SwitcherBoilerCard extends LitElement {
   }
 
   render() {
+    if (!this.config || !this.hass || !this._elementsLoaded) {
+      return nothing;
+    }
+
     const { name, icon, entity } = this.config;
+    const entityState = this.hass.states[entity];
+    if (!entityState) {
+      return html`
+        <hui-warning>Entity not found: ${entity}</hui-warning>
+      `;
+    }
 
     const useColorThresholds: boolean = this.config.color_thresholds === true;
     const coldThreshold: number = this.config.cold_threshold || 20;
     const hotThreshold: number = this.config.hot_threshold || 50;
-
     const tempResolution: number = this.config.temp_resolution ?? 1;
 
-    const entityState = this.hass?.states?.[entity];
-    if (!entityState) return;
-
     const friendlyName =
-      entityState?.attributes?.friendly_name || "Unknown Entity";
+      entityState.attributes?.friendly_name || "Unknown Entity";
     const displayName = name || friendlyName || "Boiler";
-    const stateValue = entityState?.state || "Unavailable";
+    const isOn = entityState.state === "on";
+    const displayIcon = icon || entityState.attributes?.icon || "mdi:waves";
 
-    const displayIcon = icon || entityState?.attributes?.icon || "mdi:waves";
-
-    const isOn = stateValue === "on";
     const iconSensorValue = parseFloat(
       this.hass.states[this.config.icon_sensor]?.state
     );
-    const isIconSensor =
+    const isIconSensor = Boolean(
       this.config.icon_sensor &&
-      this.hass.states[this.config.icon_sensor] &&
-      !isNaN(iconSensorValue);
+        this.hass.states[this.config.icon_sensor] &&
+        !isNaN(iconSensorValue)
+    );
 
-    let iconContainerClass: string = "icon-container";
-    let iconSensorClass: string = "icon-sensor";
+    const tileColor = this._computeTileColor(isOn);
+    const cardStyle = tileColor ? { "--tile-color": tileColor } : {};
+    const iconStyle =
+      useColorThresholds && isIconSensor
+        ? {
+            "--tile-icon-color": this._computeThresholdColor(
+              iconSensorValue,
+              coldThreshold,
+              hotThreshold
+            ),
+          }
+        : {};
 
-    if (useColorThresholds && isIconSensor) {
-      if (iconSensorValue <= coldThreshold) {
-        iconContainerClass += " cold";
-        iconSensorClass += " cold";
-      } else if (
-        iconSensorValue > coldThreshold &&
-        iconSensorValue <= hotThreshold
-      ) {
-        iconContainerClass += " warm";
-        iconSensorClass += " warm";
-      } else {
-        iconContainerClass += " hot";
-        iconSensorClass += " hot";
-      }
-    } else {
-      if (isOn) {
-        iconContainerClass += " on";
-        iconSensorClass += " on";
-      } else {
-        iconContainerClass += " off";
-        iconSensorClass += " off";
-      }
-    }
+    const resolutionClass =
+      tempResolution === 0
+        ? "resolution-0"
+        : tempResolution === 2
+          ? "resolution-2"
+          : "resolution-1";
 
-    if (tempResolution === 0) {
-      iconSensorClass += " resolution-0";
-    } else if (tempResolution === 2) {
-      iconSensorClass += " resolution-2";
-    } else {
-      iconSensorClass += " resolution-1";
-    }
-
-    const iconClass = isOn ? "icon on" : "icon off";
-
-    let displayState = "";
-
-    if (isOn) {
-      if (
-        this.config.time_left &&
-        !this.config.sensor_1 &&
-        !this.config.sensor_2
-      ) {
-        displayState = this._timeLeftDisplay();
-      }
-      if (
-        this.config.time_left &&
-        !this.config.sensor_1 &&
-        this.config.sensor_2
-      ) {
-        displayState =
-          this._timeLeftDisplay() +
-          " • " +
-          this.hass.states[this.config.sensor_2].state +
-          this.hass.states[this.config.sensor_2].attributes.unit_of_measurement;
-      }
-      if (
-        this.config.time_left &&
-        this.config.sensor_1 &&
-        !this.config.sensor_2
-      ) {
-        displayState =
-          this._timeLeftDisplay() +
-          " • " +
-          this.hass.states[this.config.sensor_1].state +
-          this.hass.states[this.config.sensor_1].attributes.unit_of_measurement;
-      }
-      if (
-        this.config.time_left &&
-        this.config.sensor_1 &&
-        this.config.sensor_2
-      ) {
-        displayState =
-          this._timeLeftDisplay() +
-          " • " +
-          this.hass.states[this.config.sensor_1].state +
-          this.hass.states[this.config.sensor_1].attributes
-            .unit_of_measurement +
-          " • " +
-          this.hass.states[this.config.sensor_2].state +
-          this.hass.states[this.config.sensor_2].attributes.unit_of_measurement;
-      }
-      if (
-        !this.config.time_left &&
-        this.config.sensor_1 &&
-        this.config.sensor_2
-      ) {
-        displayState =
-          this.hass.states[this.config.sensor_1].state +
-          this.hass.states[this.config.sensor_1].attributes
-            .unit_of_measurement +
-          " • " +
-          this.hass.states[this.config.sensor_2].state +
-          this.hass.states[this.config.sensor_2].attributes.unit_of_measurement;
-      }
-      if (
-        !this.config.time_left &&
-        !this.config.sensor_1 &&
-        this.config.sensor_2
-      ) {
-        displayState =
-          this.hass.states[this.config.sensor_2].state +
-          this.hass.states[this.config.sensor_2].attributes.unit_of_measurement;
-      }
-      if (
-        !this.config.time_left &&
-        this.config.sensor_1 &&
-        !this.config.sensor_2
-      ) {
-        displayState =
-          this.hass.states[this.config.sensor_1].state +
-          this.hass.states[this.config.sensor_1].attributes.unit_of_measurement;
-      }
-      if (
-        !this.config.time_left &&
-        !this.config.sensor_1 &&
-        !this.config.sensor_2
-      ) {
-        displayState =
-          this.hass.localize(`component.switch.entity_component._.state.on`) ||
-          "on";
-      }
-    } else {
-      if (this.config.sensor_2) {
-        displayState =
-          this.hass.localize(`component.switch.entity_component._.state.off`) ||
-          "off";
-        displayState += " • " + this.hass.states[this.config.sensor_2].state;
-        displayState +=
-          this.hass.states[this.config.sensor_2].attributes.unit_of_measurement;
-      } else {
-        displayState =
-          this.hass.localize(`component.switch.entity_component._.state.off`) ||
-          "off";
-      }
-    }
-
-    const powerButtonClass = isOn ? "button power on" : "button power off";
-
-    const isDark = this.isDarkTheme();
-    const buttonClass = isDark ? "button dark-theme" : "button light-theme";
+    const displayState = this._buildDisplayState(isOn);
+    const fixedInfoHeight =
+      this.layout === "grid" && this.config.grid_options?.rows !== "auto";
 
     return html`
-      <ha-card class="card" id="card">
-        <div class="container">
-          <div
-            class="content"
-            @click="${(e: MouseEvent) =>
-              this._showMoreInfo(e, this.config.entity)}"
+      <ha-card
+        style=${styleMap(cardStyle)}
+        class=${classMap({ active: isOn })}
+        role="group"
+        aria-labelledby="name"
+      >
+        <ha-tile-container
+          .featurePosition=${"bottom"}
+          .fixedInfoHeight=${fixedInfoHeight}
+          .interactive=${true}
+          @action=${this._handleCardAction}
+        >
+          <ha-tile-icon
+            slot="icon"
+            .interactive=${true}
+            .accessibleLabel=${displayName}
+            style=${styleMap(iconStyle)}
+            @action=${this._handleIconAction}
           >
-            <div class="${iconContainerClass}" id="icon-container">
-              ${isIconSensor
-                ? this.renderIconSensor(
-                    iconSensorClass,
-                    iconSensorValue,
-                    tempResolution
-                  )
-                : this.renderIcon(iconClass, displayIcon)}
-            </div>
-            <div class="label">
-              <span class="primary" id="name">${displayName}</span>
-              <span class="secondary" id="state">${displayState}</span>
-            </div>
-          </div>
-          <div class="controls">
-            <div class="buttons-group">
-              <button
-                class="${powerButtonClass}"
-                @click="${this._toggleBoiler}"
-              >
-                <ha-icon icon="mdi:power" class="button_icon power"></ha-icon>
-              </button>
-              <button
-                class="${buttonClass} timer"
-                @click=${this._turnOnBoilerWithTimer}
-              >
-                <ha-icon
-                  icon="mdi:timer-outline"
-                  class="button_icon timer"
-                ></ha-icon>
-              </button>
-              <button
-                class="${buttonClass} timer_time"
-                @click=${this._cycleTimerValue}
-              >
-                ${this.timerValue}
-              </button>
-            </div>
-          </div>
-        </div>
+            ${isIconSensor
+              ? this._renderIconSensor(
+                  resolutionClass,
+                  iconSensorValue,
+                  tempResolution
+                )
+              : html`
+                  <ha-state-icon
+                    slot="icon"
+                    .hass=${this.hass}
+                    .stateObj=${entityState}
+                    .icon=${displayIcon}
+                  ></ha-state-icon>
+                `}
+          </ha-tile-icon>
+
+          <ha-tile-info slot="info">
+            <span slot="primary" class="primary" id="name">${displayName}</span>
+            <span slot="secondary" id="state">${displayState}</span>
+          </ha-tile-info>
+
+          <ha-control-button-group slot="features">
+            <ha-control-button
+              class=${classMap({ power: true, active: isOn })}
+              .label=${isOn ? "Turn off" : "Turn on"}
+              @click=${this._toggleBoiler}
+            >
+              <ha-icon icon="mdi:power"></ha-icon>
+            </ha-control-button>
+            <ha-control-button
+              .label=${`Turn on for ${this.timerValue} min`}
+              @click=${this._turnOnBoilerWithTimer}
+            >
+              <ha-icon icon="mdi:timer-outline"></ha-icon>
+            </ha-control-button>
+            <ha-control-button
+              class="timer-value"
+              .label=${`Timer: ${this.timerValue} min`}
+              @click=${this._cycleTimerValue}
+            >
+              ${this.timerValue}
+            </ha-control-button>
+          </ha-control-button-group>
+        </ha-tile-container>
       </ha-card>
     `;
   }
 
-  private renderIconSensor(
-    iconSensorClass: string,
+  private _renderIconSensor(
+    resolutionClass: string,
     iconSensorValue: number,
     tempResolution: number
   ): TemplateResult {
-    let displayValue: string;
-    if (tempResolution === 0) {
-      displayValue = Math.round(iconSensorValue).toString();
-    } else {
-      displayValue = iconSensorValue.toFixed(tempResolution);
-    }
+    const displayValue =
+      tempResolution === 0
+        ? Math.round(iconSensorValue).toString()
+        : iconSensorValue.toFixed(tempResolution);
 
     return html`
-      <span
-        class="${iconSensorClass}"
-        @click="${(e: MouseEvent) =>
-          this._showMoreInfo(e, this.config.icon_sensor)}"
-      >
+      <span slot="icon" class="icon-sensor ${resolutionClass}">
         ${displayValue}°
       </span>
     `;
   }
 
-  private renderIcon(iconClass: string, displayIcon: string): TemplateResult {
-    return html`
-      <ha-icon icon="${displayIcon}" class="${iconClass}" id="icon"></ha-icon>
-    `;
+  private _handleCardAction(event: CustomEvent<{ action?: string }>): void {
+    if (event.detail?.action && event.detail.action !== "tap") return;
+    this._showMoreInfo(event, this.config.entity);
+  }
+
+  private _handleIconAction(event: CustomEvent<{ action?: string }>): void {
+    event.stopPropagation();
+    if (event.detail?.action && event.detail.action !== "tap") return;
+    this._showMoreInfo(event, this.config.icon_sensor || this.config.entity);
   }
 
   private _toggleBoiler(event: MouseEvent): void {
     event.stopPropagation();
     event.preventDefault();
 
-    const entityId: string = this.config.entity;
-    this.hass.callService("homeassistant", "toggle", { entity_id: entityId });
-
-    this._rippleEffect(event);
+    this.hass.callService("homeassistant", "toggle", {
+      entity_id: this.config.entity,
+    });
   }
 
   private _turnOnBoilerWithTimer(event: MouseEvent): void {
     event.stopPropagation();
     event.preventDefault();
 
-    const entityId = this.config.entity;
     this.hass.callService("switcher_kis", "turn_on_with_timer", {
-      entity_id: entityId,
+      entity_id: this.config.entity,
       timer_minutes: this.timerValue,
     });
-
-    this._rippleEffect(event);
   }
 
   private _cycleTimerValue(event: MouseEvent): void {
@@ -487,32 +469,6 @@ export class SwitcherBoilerCard extends LitElement {
       currentIndex === -1
         ? timerValues[0]
         : timerValues[(currentIndex + 1) % timerValues.length];
-
-    this._rippleEffect(event);
-  }
-
-  private _rippleEffect(event: MouseEvent): void {
-    const button = event.currentTarget as HTMLElement | null;
-    if (!button) return;
-
-    // Create ripple element
-    const ripple = document.createElement("span");
-    ripple.classList.add("ripple");
-
-    // Get click position
-    const rect = button.getBoundingClientRect();
-    const size = Math.max(rect.width, rect.height);
-    const x = event.clientX - rect.left - size / 2;
-    const y = event.clientY - rect.top - size / 2;
-
-    // Style ripple element
-    ripple.style.width = ripple.style.height = `${size}px`;
-    ripple.style.left = `${x}px`;
-    ripple.style.top = `${y}px`;
-
-    // Append ripple and remove after animation
-    button.appendChild(ripple);
-    setTimeout(() => ripple.remove(), 1000); // Matches animation duration
   }
 
   private _showMoreInfo(event: Event, entityId: string): void {
@@ -531,22 +487,16 @@ export class SwitcherBoilerCard extends LitElement {
     this.dispatchEvent(moreInfoEvent);
   }
 
-  private isDarkTheme(): boolean {
-    return (this.hass.themes as any).darkMode ?? false;
-  }
-
   getCardSize() {
-    return 3;
+    return 2;
   }
 
-  getLayoutOptions() {
+  getGridOptions() {
     return {
-      grid_rows: 2,
-      grid_columns: 2,
-      grid_min_rows: 2,
-      grid_max_rows: 2,
-      grid_min_columns: 2,
-      grid_max_columns: 4,
+      columns: 6,
+      rows: 2,
+      min_columns: 6,
+      min_rows: 2,
     };
   }
 }
