@@ -39,6 +39,13 @@ export default css`
     --control-button-border-radius: var(--feature-border-radius);
     --control-button-focus-color: var(--feature-color);
   }
+  ha-control-button:not(.timer-value) ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    transform: translateY(-1px);
+  }
 
   /* Active power button: solid active color with white icon */
   ha-control-button.power.active {
