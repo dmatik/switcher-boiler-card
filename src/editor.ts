@@ -1,7 +1,7 @@
 import { html, LitElement } from "lit";
 import { state } from "lit/decorators.js";
 import styles from "./editor.styles";
-import { HomeAssistant, LovelaceCardConfig } from "custom-card-helpers";
+import type { HomeAssistant, LovelaceCardConfig } from "./types";
 
 const SCHEMA = [
   { name: "entity", selector: { entity: { domain: ["switch"] } } },
