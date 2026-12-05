@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Switcher Boiler Card - E2E Mock HA Harness</title>
+    <style>
+      :root {
+        --red-color: #f44336;
+        --blue-color: #2196f3;
+        --orange-color: #ff6f22;
+        --state-inactive-color: #9e9e9e;
+        --state-switch-on-color: #ffc107;
+        --text-primary-color: #ffffff;
+        --ha-font-family-body: "Roboto", sans-serif;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        font-family: var(--ha-font-family-body);
+        background: #fafafa;
+      }
+      #stage {
+        max-width: 420px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <script type="module" src="/tests/e2e/harness/mock-ha.js"></script>
+    <script type="module" src="/dist/switcher-boiler-card.js"></script>
+  </body>
+</html>

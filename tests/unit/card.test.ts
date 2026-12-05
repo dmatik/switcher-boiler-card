@@ -1,0 +1,425 @@
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { SwitcherBoilerCard } from "../../src/card";
+import {
+  createMockConfig,
+  createMockHass,
+  DEFAULT_CURRENT_ENTITY,
+  DEFAULT_ENTITY_ID,
+  DEFAULT_POWER_ENTITY,
+  DEFAULT_TEMP_ENTITY,
+  DEFAULT_TIME_LEFT_ENTITY,
+  makeEntity,
+  registerStubHaElements,
+} from "../mocks/switcher-mock";
+
+describe("SwitcherBoilerCard", () => {
+  beforeAll(() => {
+    registerStubHaElements();
+    if (!customElements.get("switcher-boiler-card")) {
+      customElements.define("switcher-boiler-card", SwitcherBoilerCard);
+    }
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.innerHTML = "";
+  });
+
+  async function mountCard(
+    configOverrides: Record<string, unknown> = {},
+    hassOptions: Parameters<typeof createMockHass>[0] = {}
+  ) {
+    const card = document.createElement(
+      "switcher-boiler-card"
+    ) as SwitcherBoilerCard;
+    card.hass = createMockHass(hassOptions);
+    card.setConfig(createMockConfig(configOverrides));
+    document.body.appendChild(card);
+    await card.updateComplete;
+    return card;
+  }
+
+  describe("config validation & static metadata", () => {
+    it("throws if entity is missing", () => {
+      const card = new SwitcherBoilerCard();
+      expect(() =>
+        card.setConfig({ type: "custom:switcher-boiler-card" })
+      ).toThrow("You need to define an entity");
+    });
+
+    it("throws if hot_threshold <= cold_threshold", () => {
+      const card = new SwitcherBoilerCard();
+      expect(() =>
+        card.setConfig(
+          createMockConfig({ cold_threshold: 50, hot_threshold: 50 })
+        )
+      ).toThrow("Cold Threshold must be lower then Hot Threshold");
+
+      expect(() =>
+        card.setConfig(
+          createMockConfig({ cold_threshold: 60, hot_threshold: 40 })
+        )
+      ).toThrow("Cold Threshold must be lower then Hot Threshold");
+    });
+
+    it("throws on invalid temp_resolution and accepts 0, 1, 2", () => {
+      const card = new SwitcherBoilerCard();
+      for (const invalid of [-1, 3, "abc"]) {
+        expect(() =>
+          card.setConfig(createMockConfig({ temp_resolution: invalid }))
+        ).toThrow("Temperature Resolution must be a number and only 0, 1, or 2");
+      }
+
+      for (const valid of [0, 1, 2, "1", ""]) {
+        expect(() =>
+          card.setConfig(createMockConfig({ temp_resolution: valid }))
+        ).not.toThrow();
+      }
+    });
+
+    it("initializes timerValue from timer_values[0] or defaults to 15", () => {
+      const card = new SwitcherBoilerCard();
+      card.setConfig(createMockConfig({ timer_values: ["30", "45"] }));
+      expect(card.timerValue).toBe("30");
+
+      card.setConfig(createMockConfig());
+      expect(card.timerValue).toBe("15");
+    });
+
+    it("exposes expected stub config, card size, grid options, and editor element", () => {
+      expect(SwitcherBoilerCard.getStubConfig()).toMatchObject({
+        type: "custom:switcher-boiler-card",
+        name: "Boiler",
+        time_left_format: "short",
+        cold_threshold: 20,
+        hot_threshold: 50,
+        temp_resolution: 1,
+      });
+
+      const editorEl = SwitcherBoilerCard.getConfigElement();
+      expect(editorEl.tagName.toLowerCase()).toBe("switcher-boiler-card-editor");
+
+      const card = new SwitcherBoilerCard();
+      expect(card.getCardSize()).toBe(2);
+      expect(card.getGridOptions()).toEqual({
+        columns: 6,
+        rows: 2,
+        min_columns: 6,
+        min_rows: 2,
+      });
+    });
+  });
+
+  describe("rendering & display state", () => {
+    it("renders hui-warning when entity does not exist in hass.states", async () => {
+      const card = await mountCard(
+        { entity: "switch.missing_boiler" },
+        { states: { "switch.missing_boiler": undefined } }
+      );
+      const warning = card.shadowRoot!.querySelector("hui-warning");
+      expect(warning).not.toBeNull();
+      expect(warning!.textContent).toContain("Entity not found: switch.missing_boiler");
+    });
+
+    it("renders OFF state with optional sensor_2", async () => {
+      const card = await mountCard({
+        sensor_1: DEFAULT_POWER_ENTITY,
+        sensor_2: DEFAULT_CURRENT_ENTITY,
+      });
+
+      const haCard = card.shadowRoot!.querySelector("ha-card")!;
+      expect(haCard.classList.contains("active")).toBe(false);
+      expect(card.shadowRoot!.querySelector("#name")!.textContent).toBe("Boiler");
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe(
+        "Off • 0A"
+      );
+    });
+
+    it("renders ON state with time_left, sensor_1, and sensor_2", async () => {
+      const card = await mountCard(
+        {
+          time_left: DEFAULT_TIME_LEFT_ENTITY,
+          sensor_1: DEFAULT_POWER_ENTITY,
+          sensor_2: DEFAULT_CURRENT_ENTITY,
+        },
+        {
+          states: {
+            [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on"),
+            [DEFAULT_TIME_LEFT_ENTITY]: makeEntity(
+              DEFAULT_TIME_LEFT_ENTITY,
+              "00:14:30"
+            ),
+            [DEFAULT_POWER_ENTITY]: makeEntity(DEFAULT_POWER_ENTITY, "2500", {
+              unit_of_measurement: "W",
+            }),
+            [DEFAULT_CURRENT_ENTITY]: makeEntity(DEFAULT_CURRENT_ENTITY, "11.2", {
+              unit_of_measurement: "A",
+            }),
+          },
+        }
+      );
+
+      const haCard = card.shadowRoot!.querySelector("ha-card")!;
+      expect(haCard.classList.contains("active")).toBe(true);
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe(
+        "00:14:30 • 2500W • 11.2A"
+      );
+    });
+
+    it("falls back to localized On when ON with no sensors configured", async () => {
+      const card = await mountCard(
+        {},
+        {
+          states: {
+            [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on"),
+          },
+        }
+      );
+
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe("On");
+    });
+  });
+
+  describe("timestamp time_left formatting and live countdown", () => {
+    it("formats short and hh:mm:ss timestamps accurately and ticks every second", async () => {
+      vi.useFakeTimers();
+      const baseNow = new Date("2026-01-01T12:00:00.000Z").getTime();
+      vi.setSystemTime(baseNow);
+
+      const targetIso = new Date(baseNow + 3905 * 1000).toISOString(); // 1h 5m 5s
+      const card = await mountCard(
+        {
+          time_left: DEFAULT_TIME_LEFT_ENTITY,
+          time_left_format: "short",
+        },
+        {
+          states: {
+            [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on"),
+            [DEFAULT_TIME_LEFT_ENTITY]: makeEntity(
+              DEFAULT_TIME_LEFT_ENTITY,
+              targetIso,
+              { device_class: "timestamp" }
+            ),
+          },
+        }
+      );
+
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe("1:05");
+
+      // Switch to hh:mm:ss format
+      card.setConfig(
+        createMockConfig({
+          time_left: DEFAULT_TIME_LEFT_ENTITY,
+          time_left_format: "hh:mm:ss",
+        })
+      );
+      await card.updateComplete;
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe(
+        "01:05:05"
+      );
+
+      // Advance 5 seconds -> live interval ticks
+      await vi.advanceTimersByTimeAsync(5000);
+      await card.updateComplete;
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe(
+        "01:05:00"
+      );
+
+      // Disconnecting stops interval without errors
+      card.remove();
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+
+    it("formats under-hour, final-minute, and expired short timestamps", async () => {
+      vi.useFakeTimers();
+      const baseNow = new Date("2026-01-01T12:00:00.000Z").getTime();
+      vi.setSystemTime(baseNow);
+
+      const card = await mountCard(
+        { time_left: DEFAULT_TIME_LEFT_ENTITY, time_left_format: "short" },
+        {
+          states: {
+            [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on"),
+            [DEFAULT_TIME_LEFT_ENTITY]: makeEntity(
+              DEFAULT_TIME_LEFT_ENTITY,
+              new Date(baseNow + 45 * 1000).toISOString(),
+              { device_class: "timestamp" }
+            ),
+          },
+        }
+      );
+
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toContain(
+        "45"
+      );
+
+      // Expired / unknown -> "--"
+      card.hass = createMockHass({
+        states: {
+          [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on"),
+          [DEFAULT_TIME_LEFT_ENTITY]: makeEntity(
+            DEFAULT_TIME_LEFT_ENTITY,
+            "unknown",
+            { device_class: "timestamp" }
+          ),
+        },
+      });
+      await card.updateComplete;
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe("--");
+    });
+  });
+
+  describe("colors, icon sensor, and thresholds", () => {
+    it("applies configured tile colors when ON and none when OFF", async () => {
+      const card = await mountCard({ color: "blue" });
+      const haCardOff = card.shadowRoot!.querySelector("ha-card") as HTMLElement;
+      expect(haCardOff.style.getPropertyValue("--tile-color")).toBe("");
+
+      card.hass = createMockHass({
+        states: { [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on") },
+      });
+      await card.updateComplete;
+      expect(haCardOff.style.getPropertyValue("--tile-color")).toBe(
+        "var(--blue-color)"
+      );
+
+      card.setConfig(createMockConfig({ color: "#123456" }));
+      await card.updateComplete;
+      expect(haCardOff.style.getPropertyValue("--tile-color")).toBe("#123456");
+
+      card.setConfig(createMockConfig({ color: "state" }));
+      await card.updateComplete;
+      expect(haCardOff.style.getPropertyValue("--tile-color")).toContain(
+        "--state-switch-on-color"
+      );
+    });
+
+    it("renders icon_sensor with temp_resolution and color_thresholds", async () => {
+      const card = await mountCard(
+        {
+          icon_sensor: DEFAULT_TEMP_ENTITY,
+          temp_resolution: 2,
+          color_thresholds: true,
+          cold_threshold: 25,
+          hot_threshold: 55,
+        },
+        {
+          states: {
+            [DEFAULT_TEMP_ENTITY]: makeEntity(DEFAULT_TEMP_ENTITY, "20.456"),
+          },
+        }
+      );
+
+      const iconText = card.shadowRoot!.querySelector(".icon-sensor")!;
+      expect(iconText.classList.contains("resolution-2")).toBe(true);
+      expect(iconText.textContent).toBe("20.46°");
+
+      const tileIcon = card.shadowRoot!.querySelector(
+        "ha-tile-icon"
+      ) as HTMLElement;
+      expect(tileIcon.style.getPropertyValue("--tile-icon-color")).toBe(
+        "var(--blue-color, #2196f3)"
+      );
+
+      // Warm range
+      card.hass = createMockHass({
+        states: {
+          [DEFAULT_TEMP_ENTITY]: makeEntity(DEFAULT_TEMP_ENTITY, "40"),
+        },
+      });
+      await card.updateComplete;
+      expect(tileIcon.style.getPropertyValue("--tile-icon-color")).toBe(
+        "var(--orange-color, #ff6f22)"
+      );
+
+      // Hot range
+      card.hass = createMockHass({
+        states: {
+          [DEFAULT_TEMP_ENTITY]: makeEntity(DEFAULT_TEMP_ENTITY, "65"),
+        },
+      });
+      await card.updateComplete;
+      expect(tileIcon.style.getPropertyValue("--tile-icon-color")).toBe(
+        "var(--red-color, #f44336)"
+      );
+    });
+  });
+
+  describe("user actions & service calls", () => {
+    it("calls homeassistant.toggle when power button is clicked", async () => {
+      const callService = vi.fn().mockResolvedValue(undefined);
+      const card = await mountCard({}, { callService });
+
+      const powerBtn = card.shadowRoot!.querySelector(
+        "ha-control-button.power"
+      ) as HTMLElement;
+      powerBtn.click();
+
+      expect(callService).toHaveBeenCalledTimes(1);
+      expect(callService).toHaveBeenCalledWith("homeassistant", "toggle", {
+        entity_id: DEFAULT_ENTITY_ID,
+      });
+    });
+
+    it("cycles timer values (deduped, filtered, sorted) and calls switcher_kis.turn_on_with_timer", async () => {
+      const callService = vi.fn().mockResolvedValue(undefined);
+      const card = await mountCard(
+        { timer_values: ["45", "15", "45", "200", "0", "30"] },
+        { callService }
+      );
+
+      const buttons = card.shadowRoot!.querySelectorAll("ha-control-button");
+      const timerBtn = buttons[1] as HTMLElement;
+      const cycleBtn = buttons[2] as HTMLElement;
+
+      expect(cycleBtn.textContent?.trim()).toBe("45");
+
+      // Next in sorted [15, 30, 45] wraps to 15
+      cycleBtn.click();
+      await card.updateComplete;
+      expect(cycleBtn.textContent?.trim()).toBe("15");
+
+      cycleBtn.click();
+      await card.updateComplete;
+      expect(cycleBtn.textContent?.trim()).toBe("30");
+
+      timerBtn.click();
+      expect(callService).toHaveBeenCalledWith(
+        "switcher_kis",
+        "turn_on_with_timer",
+        {
+          entity_id: DEFAULT_ENTITY_ID,
+          timer_minutes: "30",
+        }
+      );
+    });
+
+    it("dispatches hass-more-info on card tap and icon tap", async () => {
+      const card = await mountCard({ icon_sensor: DEFAULT_TEMP_ENTITY });
+      const events: Array<{ entityId: string }> = [];
+      card.addEventListener("hass-more-info", (e: Event) => {
+        events.push((e as CustomEvent).detail);
+      });
+
+      const container = card.shadowRoot!.querySelector("ha-tile-container")!;
+      container.dispatchEvent(
+        new CustomEvent("action", { detail: { action: "hold" } })
+      );
+      expect(events).toHaveLength(0);
+
+      container.dispatchEvent(
+        new CustomEvent("action", { detail: { action: "tap" } })
+      );
+      expect(events).toEqual([{ entityId: DEFAULT_ENTITY_ID }]);
+
+      const tileIcon = card.shadowRoot!.querySelector("ha-tile-icon")!;
+      tileIcon.dispatchEvent(
+        new CustomEvent("action", { detail: { action: "tap" } })
+      );
+      expect(events).toEqual([
+        { entityId: DEFAULT_ENTITY_ID },
+        { entityId: DEFAULT_TEMP_ENTITY },
+      ]);
+    });
+  });
+});
