@@ -128,7 +128,7 @@ Once it's done, go to Home Assistant instance [http://localhost:8123](http://loc
 #### Windows Users
 
 ```sh
-npm run start:hass-cmd
+npm run start:hass:cmd
 ```
 
 ### Development

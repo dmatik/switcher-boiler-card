@@ -1,0 +1,9 @@
+{
+  "domain": "switcher_docker_fix",
+  "name": "Switcher Docker NAT IP Fix (Dev Only)",
+  "version": "1.0.0",
+  "documentation": "https://github.com/dmatik/switcher-boiler-card",
+  "dependencies": [],
+  "codeowners": [],
+  "requirements": []
+}
