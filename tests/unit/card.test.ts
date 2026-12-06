@@ -108,6 +108,7 @@ describe("SwitcherBoilerCard", () => {
         cold_threshold: 20,
         hot_threshold: 50,
         temp_resolution: 1,
+        show_buttons: true,
       });
 
       const editorEl = SwitcherBoilerCard.getConfigElement();
@@ -120,6 +121,15 @@ describe("SwitcherBoilerCard", () => {
         rows: 2,
         min_columns: 6,
         min_rows: 2,
+      });
+
+      card.setConfig(createMockConfig({ show_buttons: false }));
+      expect(card.getCardSize()).toBe(1);
+      expect(card.getGridOptions()).toEqual({
+        columns: 6,
+        rows: 1,
+        min_columns: 6,
+        min_rows: 1,
       });
     });
   });
@@ -227,6 +237,29 @@ describe("SwitcherBoilerCard", () => {
       expect(card.shadowRoot!.querySelector("#state")!.textContent).toContain(
         "300"
       );
+    });
+
+    it("hides button group and uses 1-row sizing when show_buttons is false, while keeping more-info dialog on tap", async () => {
+      const card = await mountCard({ show_buttons: false });
+
+      expect(
+        card.shadowRoot!.querySelector("ha-control-button-group")
+      ).toBeNull();
+      expect(card.getCardSize()).toBe(1);
+      expect(card.getGridOptions()).toEqual({
+        columns: 6,
+        rows: 1,
+        min_columns: 6,
+        min_rows: 1,
+      });
+
+      card.shadowRoot!.querySelector("ha-tile-container")!.dispatchEvent(
+        new CustomEvent("action", { detail: { action: "tap" } })
+      );
+      await card.updateComplete;
+      expect(
+        card.shadowRoot!.querySelector("switcher-boiler-more-info-dialog")
+      ).not.toBeNull();
     });
   });
 

@@ -203,6 +203,44 @@ test.describe("switcher-boiler-card E2E (Mock HA Harness)", () => {
     ]);
   });
 
+  test("renders 1-row tile mode when show_buttons is false and opens more-info dialog on tap", async ({
+    page,
+  }) => {
+    await page.goto("/tests/e2e/harness/index.html");
+    const sizing = await page.evaluate(() => {
+      window.__e2e.mountCard({ show_buttons: false });
+      const el = document.querySelector("switcher-boiler-card");
+      return {
+        cardSize: el.getCardSize(),
+        gridOptions: el.getGridOptions(),
+      };
+    });
+
+    expect(sizing.cardSize).toBe(1);
+    expect(sizing.gridOptions).toEqual({
+      columns: 6,
+      rows: 1,
+      min_columns: 6,
+      min_rows: 1,
+    });
+
+    const card = page.locator("switcher-boiler-card");
+    await expect(card.locator("#name")).toHaveText("Boiler");
+    await expect(card.locator("ha-control-button-group")).toHaveCount(0);
+
+    await page.evaluate(() => {
+      document
+        .querySelector("switcher-boiler-card")
+        .shadowRoot.querySelector("ha-tile-container")
+        .dispatchEvent(new CustomEvent("action", { detail: { action: "tap" } }));
+    });
+
+    const dialog = card.locator("switcher-boiler-more-info-dialog");
+    await expect(dialog.locator(".dialog-content")).toBeVisible();
+    await dialog.locator("ha-control-button.power").click();
+    await expect(card.locator("ha-card")).toHaveClass(/active/);
+  });
+
   test("editor renders timer checkboxes and emits config-changed", async ({
     page,
   }) => {

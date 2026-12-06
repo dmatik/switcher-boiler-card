@@ -16,6 +16,7 @@ export type LocalizeKey =
   | "hot_threshold"
   | "temp_resolution"
   | "timer_values"
+  | "show_buttons"
   | "history"
   | "settings"
   | "related"
@@ -39,6 +40,7 @@ const FALLBACKS: Record<string, Record<LocalizeKey, string>> = {
     hot_threshold: "Hot Threshold",
     temp_resolution: "Temperature Resolution",
     timer_values: "Timer Values (Minutes)",
+    show_buttons: "Show buttons",
     history: "History",
     settings: "Settings",
     related: "Related",
@@ -61,6 +63,7 @@ const FALLBACKS: Record<string, Record<LocalizeKey, string>> = {
     hot_threshold: "סף חום",
     temp_resolution: "רזולוציית טמפרטורה",
     timer_values: "ערכי טיימר (דקות)",
+    show_buttons: "הצג כפתורים",
     history: "היסטוריה",
     settings: "הגדרות",
     related: "קשורים",
@@ -201,6 +204,7 @@ export function localizeField(
     case "hot_threshold":
     case "temp_resolution":
     case "timer_values":
+    case "show_buttons":
       return getFallback(key, hass);
   }
 }

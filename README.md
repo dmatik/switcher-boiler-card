@@ -30,6 +30,7 @@ Welcome to our [Smart Home Israel](https://discord.gg/ayZ3Kkg) Discord channel t
 -   Optional, configurable color thresholds for Cold and Hot limits, when icon sensor is being used.
 -   The time selection button loops through configurable timer values in minutes, when clicked.
 -   Turn on with or without selected timer.
+-   Optional 1-row tile mode (`show_buttons: false`) that hides the bottom button row while keeping controls available in the more-info popup.
 -   Support editing in YAML as well (please see table below).
 
 ## Installation
@@ -83,6 +84,7 @@ The card can be fully configured from HA UI Editor.
 | `name`               | Card name. Leave empty to take entity friendly name.                                  | no                               | "Boiler"                        |
 | `icon`               | Card icon. Leave empty to take icon from entity.                                      | no                               | "mdi:waves"                     |
 | `color`              | Active ("On") accent color (HA color name, CSS color, or `state` to follow HA's switch state color). | no                | `red`                           |
+| `show_buttons`       | Show the bottom control button row. Set to `false` for a compact 1-row tile card.       | no                               | true                            |
 | `shutdown_time`      | Shutdown time sensor entity (`device_class: timestamp` rendered as a live countdown, or duration string shown verbatim). | no                               |                                 |
 | `shutdown_time_format` | How a `device_class: timestamp` `shutdown_time` is rendered. `short` = `1:05` over an hour, `15 min` under an hour (rounded up), `45 sec` in the final minute; `hh:mm:ss` = full countdown. Ignored for duration-string sensors. | no | `short` |
 | `auto_off`           | Auto-off sensor entity (`device_class: duration`), displayed in minutes.              | no                               |                                 |
@@ -104,6 +106,7 @@ type: custom:switcher-boiler-card
 entity: switch.switcher_touch_d54f
 name: Boiler
 icon: mdi:waves
+show_buttons: true
 shutdown_time: sensor.switcher_touch_d54f_shutdown_time
 shutdown_time_format: short
 auto_off: sensor.switcher_touch_d54f_auto_off
