@@ -43,6 +43,59 @@ defineStub("ha-dropdown", `<div class="dropdown"><slot name="trigger"></slot><di
 defineStub("ha-dropdown-item", `<div class="dropdown-item"><slot></slot></div>`);
 defineStub("ha-relative-time", `<span class="relative-time">just now</span>`);
 
+if (!customElements.get("ha-expansion-panel")) {
+  customElements.define(
+    "ha-expansion-panel",
+    class extends HTMLElement {
+      connectedCallback() {
+        if (!this.shadowRoot) {
+          const shadow = this.attachShadow({ mode: "open" });
+          shadow.innerHTML = `
+            <style>
+              :host { display: block; border: 1px solid #e0e0e0; border-radius: 8px; }
+              .summary { display: flex; align-items: center; gap: 8px; padding: 12px 16px; cursor: pointer; font-weight: 500; }
+              .header-text { flex: 1; }
+              .body { display: none; padding: 0 16px 12px; }
+              :host([expanded]) .body { display: block; }
+            </style>
+            <div class="summary" role="button" tabindex="0">
+              <slot name="leading-icon"></slot>
+              <span class="header-text"></span>
+              <span class="chevron">▾</span>
+            </div>
+            <div class="body"><slot></slot></div>
+          `;
+          shadow.querySelector(".summary").addEventListener("click", () => {
+            this.expanded = !this.expanded;
+          });
+        }
+        this._sync();
+      }
+      set header(val) {
+        this._header = val;
+        this._sync();
+      }
+      get header() {
+        return this._header;
+      }
+      set expanded(val) {
+        if (val) {
+          this.setAttribute("expanded", "");
+        } else {
+          this.removeAttribute("expanded");
+        }
+      }
+      get expanded() {
+        return this.hasAttribute("expanded");
+      }
+      _sync() {
+        const el = this.shadowRoot?.querySelector(".header-text");
+        if (el) el.textContent = this._header || "";
+      }
+    }
+  );
+}
+
 if (!customElements.get("ha-adaptive-dialog")) {
   customElements.define(
     "ha-adaptive-dialog",
@@ -101,6 +154,7 @@ const LOCALIZATIONS = {
   "component.sensor.entity_component.power.name": "Power",
   "component.sensor.entity_component.temperature.name": "Temperature",
   "ui.panel.lovelace.editor.card.tile.color": "Color",
+  "ui.panel.lovelace.editor.card.tile.content": "Content",
   "ui.panel.lovelace.editor.card.tile.state_content": "State content",
   "ui.panel.lovelace.editor.card.config.optional": "Optional",
   "ui.panel.lovelace.editor.card.generic.entity": "Entity",

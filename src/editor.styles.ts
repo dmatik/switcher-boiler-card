@@ -3,8 +3,18 @@ import { css } from 'lit';
 export default css`
 
   .card-config {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
     /* Cancels overlapping Margins for HAForm + Card Config options */
     overflow: auto;
+  }
+  ha-expansion-panel {
+    --expansion-panel-summary-padding: 0 16px;
+    --expansion-panel-content-padding: 0 16px;
+  }
+  .panel-content {
+    padding: 12px 0;
   }
   ha-switch {
     padding: 16px 6px;

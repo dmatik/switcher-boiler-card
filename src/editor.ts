@@ -63,7 +63,33 @@ export class SwitcherBoilerCardEditor extends LitElement {
     ).map(({ optionKey }) => optionKey);
   }
 
-  private _getSchema() {
+  private _getEntitySchema() {
+    return [{ name: "entity", selector: { entity: { domain: ["switch"] } } }];
+  }
+
+  private _getSensorsSchema() {
+    return [
+      {
+        name: "shutdown_time",
+        selector: { entity: { domain: ["sensor"], device_class: ["timestamp"] } },
+      },
+      {
+        name: "auto_off",
+        selector: { entity: { domain: ["sensor"], device_class: ["duration"] } },
+      },
+      {
+        name: "current",
+        selector: { entity: { domain: ["sensor"], device_class: ["current"] } },
+      },
+      {
+        name: "power",
+        selector: { entity: { domain: ["sensor"], device_class: ["power"] } },
+      },
+      { name: "icon_sensor", selector: { entity: { domain: ["sensor"] } } },
+    ];
+  }
+
+  private _getContentSchema() {
     const stateContentOptions = STATE_CONTENT_FIELDS.filter(({ configKey }) =>
       Boolean(this._config[configKey])
     ).map(({ optionKey }) => ({
@@ -72,7 +98,6 @@ export class SwitcherBoilerCardEditor extends LitElement {
     }));
 
     const schema: Array<Record<string, any>> = [
-      { name: "entity", selector: { entity: { domain: ["switch"] } } },
       { name: "name", selector: { text: {} } },
       {
         name: "icon",
@@ -90,10 +115,6 @@ export class SwitcherBoilerCardEditor extends LitElement {
         },
       },
       { name: "show_buttons", selector: { boolean: {} } },
-      {
-        name: "shutdown_time",
-        selector: { entity: { domain: ["sensor"], device_class: ["timestamp"] } },
-      },
     ];
 
     if (this._config.shutdown_time) {
@@ -113,22 +134,6 @@ export class SwitcherBoilerCardEditor extends LitElement {
         },
       });
     }
-
-    schema.push(
-      {
-        name: "auto_off",
-        selector: { entity: { domain: ["sensor"], device_class: ["duration"] } },
-      },
-      {
-        name: "current",
-        selector: { entity: { domain: ["sensor"], device_class: ["current"] } },
-      },
-      {
-        name: "power",
-        selector: { entity: { domain: ["sensor"], device_class: ["power"] } },
-      },
-      { name: "icon_sensor", selector: { entity: { domain: ["sensor"] } } }
-    );
 
     if (this._config.icon_sensor) {
       schema.push({ name: "color_thresholds", selector: { boolean: {} } });
@@ -182,14 +187,51 @@ export class SwitcherBoilerCardEditor extends LitElement {
     }
 
     return html`
-      <ha-form
-        .hass=${this.hass}
-        .data=${this._config}
-        .schema=${this._getSchema()}
-        .computeLabel=${this._computeLabelCallback}
-        @value-changed=${this._valueChanged}
-      ></ha-form>
-      ${this._renderTimerValues()}
+      <div class="card-config">
+        <ha-form
+          data-section="entity"
+          .hass=${this.hass}
+          .data=${this._config}
+          .schema=${this._getEntitySchema()}
+          .computeLabel=${this._computeLabelCallback}
+          @value-changed=${this._valueChanged}
+        ></ha-form>
+
+        <ha-expansion-panel
+          outlined
+          data-section="sensors"
+          .header=${localizeField(this.hass, "sensors")}
+        >
+          <ha-icon slot="leading-icon" icon="mdi:gauge"></ha-icon>
+          <div class="panel-content">
+            <ha-form
+              .hass=${this.hass}
+              .data=${this._config}
+              .schema=${this._getSensorsSchema()}
+              .computeLabel=${this._computeLabelCallback}
+              @value-changed=${this._valueChanged}
+            ></ha-form>
+          </div>
+        </ha-expansion-panel>
+
+        <ha-expansion-panel
+          outlined
+          data-section="content"
+          .header=${localizeField(this.hass, "content")}
+        >
+          <ha-icon slot="leading-icon" icon="mdi:text-short"></ha-icon>
+          <div class="panel-content">
+            <ha-form
+              .hass=${this.hass}
+              .data=${this._config}
+              .schema=${this._getContentSchema()}
+              .computeLabel=${this._computeLabelCallback}
+              @value-changed=${this._valueChanged}
+            ></ha-form>
+            ${this._renderTimerValues()}
+          </div>
+        </ha-expansion-panel>
+      </div>
     `;
   }
 

@@ -64,43 +64,88 @@ describe("SwitcherBoilerCardEditor", () => {
     expect(editor._config.timer_values).toEqual(["15", "30", "45", "60"]);
   });
 
-  it("enforces device_class filters on the 4 sensor selectors and filters dynamic schema fields", async () => {
+  it("renders entity outside sections, followed by collapsed Sensors and Content panels", async () => {
     const editor = await mountEditor();
-    const haForm = editor.shadowRoot!.querySelector("ha-form") as HTMLElement & {
+    const configRoot = editor.shadowRoot!.querySelector(".card-config")!;
+    const children = Array.from(configRoot.children).map((el) => ({
+      tag: el.tagName.toLowerCase(),
+      section: el.getAttribute("data-section"),
+    }));
+
+    expect(children).toEqual([
+      { tag: "ha-form", section: "entity" },
+      { tag: "ha-expansion-panel", section: "sensors" },
+      { tag: "ha-expansion-panel", section: "content" },
+    ]);
+
+    const entityForm = configRoot.querySelector(
+      'ha-form[data-section="entity"]'
+    ) as HTMLElement & { schema: Array<{ name: string }> };
+    expect(entityForm.schema.map((f) => f.name)).toEqual(["entity"]);
+
+    const sensorsPanel = configRoot.querySelector(
+      'ha-expansion-panel[data-section="sensors"]'
+    ) as HTMLElement & { header: string; expanded?: boolean };
+    expect(sensorsPanel.hasAttribute("outlined")).toBe(true);
+    expect(sensorsPanel.header).toBe("Sensors");
+    expect(Boolean(sensorsPanel.expanded)).toBe(false);
+
+    const contentPanel = configRoot.querySelector(
+      'ha-expansion-panel[data-section="content"]'
+    ) as HTMLElement & { header: string; expanded?: boolean };
+    expect(contentPanel.hasAttribute("outlined")).toBe(true);
+    expect(contentPanel.header).toBe("Content");
+    expect(Boolean(contentPanel.expanded)).toBe(false);
+    expect(contentPanel.querySelector(".timer-values")).not.toBeNull();
+  });
+
+  it("enforces device_class filters on the 4 sensor selectors and places dynamic options in Content", async () => {
+    const editor = await mountEditor();
+    type SchemaForm = HTMLElement & {
       schema: Array<{
         name: string;
         type?: string;
         selector?: Record<string, any>;
       }>;
     };
+    const sensorsForm = editor.shadowRoot!.querySelector(
+      'ha-expansion-panel[data-section="sensors"] ha-form'
+    ) as SchemaForm;
+    const contentForm = editor.shadowRoot!.querySelector(
+      'ha-expansion-panel[data-section="content"] ha-form'
+    ) as SchemaForm;
 
-    const byName = (name: string) =>
-      haForm.schema.find((f) => f.name === name);
+    const bySensorName = (name: string) =>
+      sensorsForm.schema.find((f) => f.name === name);
+    const byContentName = (name: string) =>
+      contentForm.schema.find((f) => f.name === name);
 
-    expect(byName("shutdown_time")?.selector).toEqual({
+    expect(sensorsForm.schema.map((f) => f.name)).toEqual([
+      "shutdown_time",
+      "auto_off",
+      "current",
+      "power",
+      "icon_sensor",
+    ]);
+    expect(bySensorName("shutdown_time")?.selector).toEqual({
       entity: { domain: ["sensor"], device_class: ["timestamp"] },
     });
-    expect(byName("auto_off")?.selector).toEqual({
+    expect(bySensorName("auto_off")?.selector).toEqual({
       entity: { domain: ["sensor"], device_class: ["duration"] },
     });
-    expect(byName("current")?.selector).toEqual({
+    expect(bySensorName("current")?.selector).toEqual({
       entity: { domain: ["sensor"], device_class: ["current"] },
     });
-    expect(byName("power")?.selector).toEqual({
+    expect(bySensorName("power")?.selector).toEqual({
       entity: { domain: ["sensor"], device_class: ["power"] },
     });
-    expect(byName("show_buttons")?.selector).toEqual({ boolean: {} });
+    expect(byContentName("show_buttons")?.selector).toEqual({ boolean: {} });
 
-    const baseNames = haForm.schema.map((f) => f.name);
-    expect(baseNames).not.toContain("shutdown_time_format");
-    expect(baseNames).not.toContain("temp_resolution");
-    expect(baseNames).not.toContain("color_thresholds");
-    expect(baseNames).not.toContain("on_state_content");
-    expect(baseNames).not.toContain("off_state_content");
-    expect(baseNames).not.toContain("timer_values");
-    expect(haForm.schema.some((f) => f.type === "grid")).toBe(false);
+    const baseContentNames = contentForm.schema.map((f) => f.name);
+    expect(baseContentNames).toEqual(["name", "icon", "color", "show_buttons"]);
+    expect(contentForm.schema.some((f) => f.type === "grid")).toBe(false);
 
-    // Populate shutdown_time, power, and icon_sensor -> state content fields appear with only populated options
+    // Populate shutdown_time, power, and icon_sensor -> state content & display fields appear in Content
     editor.setConfig(
       createMockConfig({
         shutdown_time: DEFAULT_SHUTDOWN_TIME_ENTITY,
@@ -111,15 +156,22 @@ describe("SwitcherBoilerCardEditor", () => {
     );
     await editor.updateComplete;
 
-    const withSensors = haForm.schema.map((f) => f.name);
+    const withSensors = contentForm.schema.map((f) => f.name);
     expect(withSensors).toContain("shutdown_time_format");
     expect(withSensors).toContain("temp_resolution");
     expect(withSensors).toContain("color_thresholds");
     expect(withSensors).toContain("on_state_content");
     expect(withSensors).toContain("off_state_content");
-    expect(haForm.schema.some((f) => f.type === "grid")).toBe(false);
+    expect(contentForm.schema.some((f) => f.type === "grid")).toBe(false);
+    expect(sensorsForm.schema.map((f) => f.name)).toEqual([
+      "shutdown_time",
+      "auto_off",
+      "current",
+      "power",
+      "icon_sensor",
+    ]);
 
-    const onSelector = byName("on_state_content")?.selector?.select;
+    const onSelector = byContentName("on_state_content")?.selector?.select;
     expect(onSelector).toMatchObject({
       multiple: true,
       reorder: true,
@@ -131,7 +183,7 @@ describe("SwitcherBoilerCardEditor", () => {
       "temperature",
     ]);
 
-    // Enable color_thresholds as well -> threshold grid appears
+    // Enable color_thresholds as well -> threshold grid appears in Content
     editor.setConfig(
       createMockConfig({
         icon_sensor: DEFAULT_TEMP_ENTITY,
@@ -139,7 +191,7 @@ describe("SwitcherBoilerCardEditor", () => {
       })
     );
     await editor.updateComplete;
-    expect(haForm.schema.some((f) => f.type === "grid")).toBe(true);
+    expect(contentForm.schema.some((f) => f.type === "grid")).toBe(true);
   });
 
   it("prunes cleared sensors from on_state_content and off_state_content on value-changed", async () => {
@@ -293,5 +345,19 @@ describe("SwitcherBoilerCardEditor", () => {
     expect(
       editor.shadowRoot!.querySelector(".timer-values-label")?.textContent?.trim()
     ).toBe("ערכי טיימר (דקות) (Optional)");
+    expect(
+      (
+        editor.shadowRoot!.querySelector(
+          'ha-expansion-panel[data-section="sensors"]'
+        ) as HTMLElement & { header: string }
+      ).header
+    ).toBe("חיישנים");
+    expect(
+      (
+        editor.shadowRoot!.querySelector(
+          'ha-expansion-panel[data-section="content"]'
+        ) as HTMLElement & { header: string }
+      ).header
+    ).toBe("תוכן");
   });
 });
