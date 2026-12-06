@@ -6,3 +6,28 @@ template:
         unit_of_measurement: "°C"
         icon: mdi:thermometer
         state: "50.5"
+      - unique_id: switcher_boiler_dummy_auto_off
+        name: "Switcher Boiler Dummy Auto-off"
+        device_class: "duration"
+        unit_of_measurement: "min"
+        icon: mdi:progress-clock
+        state: "300"
+      - unique_id: switcher_boiler_dummy_shutdown_time
+        name: "Switcher Boiler Dummy Shutdown time"
+        device_class: "timestamp"
+        icon: mdi:timer-outline
+        state: "{{ (now() + timedelta(minutes=30)).isoformat() if is_state('switch.switcher_boiler_dummy', 'on') else none }}"
+      - unique_id: switcher_boiler_dummy_current
+        name: "Switcher Boiler Dummy Current"
+        device_class: "current"
+        state_class: "measurement"
+        unit_of_measurement: "A"
+        icon: mdi:current-ac
+        state: "{{ 10.87 if is_state('switch.switcher_boiler_dummy', 'on') else 0.00 }}"
+      - unique_id: switcher_boiler_dummy_power
+        name: "Switcher Boiler Dummy Power"
+        device_class: "power"
+        state_class: "measurement"
+        unit_of_measurement: "W"
+        icon: mdi:flash
+        state: "{{ 2500 if is_state('switch.switcher_boiler_dummy', 'on') else 0 }}"

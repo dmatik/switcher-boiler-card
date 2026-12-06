@@ -1,0 +1,4 @@
+input_boolean:
+  switcher_boiler_dummy:
+    name: "Switcher Boiler Dummy"
+    icon: mdi:water-boiler
