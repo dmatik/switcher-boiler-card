@@ -47,7 +47,11 @@ window.loadCardHelpers = async () => ({
 const LOCALIZATIONS = {
   "component.switch.entity_component._.state.on": "On",
   "component.switch.entity_component._.state.off": "Off",
+  "component.sensor.entity_component.current.name": "Current",
+  "component.sensor.entity_component.power.name": "Power",
+  "component.sensor.entity_component.temperature.name": "Temperature",
   "ui.panel.lovelace.editor.card.tile.color": "Color",
+  "ui.panel.lovelace.editor.card.tile.state_content": "State content",
   "ui.panel.lovelace.editor.card.config.optional": "Optional",
   "ui.panel.lovelace.editor.card.generic.entity": "Entity",
   "ui.panel.lovelace.editor.card.generic.name": "Name",
@@ -86,15 +90,20 @@ window.__e2e = {
         "unknown",
         { device_class: "timestamp" }
       ),
+      "sensor.switcher_boiler_auto_off": makeEntity(
+        "sensor.switcher_boiler_auto_off",
+        "300",
+        { device_class: "duration", unit_of_measurement: "min" }
+      ),
       "sensor.switcher_boiler_power_consumption": makeEntity(
         "sensor.switcher_boiler_power_consumption",
         "0",
-        { unit_of_measurement: "W" }
+        { device_class: "power", unit_of_measurement: "W" }
       ),
       "sensor.switcher_boiler_electric_current": makeEntity(
         "sensor.switcher_boiler_electric_current",
         "0",
-        { unit_of_measurement: "A" }
+        { device_class: "current", unit_of_measurement: "A" }
       ),
       "sensor.boiler_temperature": makeEntity("sensor.boiler_temperature", "42.5", {
         unit_of_measurement: "°C",

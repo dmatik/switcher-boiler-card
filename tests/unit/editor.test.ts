@@ -3,8 +3,11 @@ import { SwitcherBoilerCardEditor } from "../../src/editor";
 import {
   createMockConfig,
   createMockHass,
+  DEFAULT_AUTO_OFF_ENTITY,
+  DEFAULT_CURRENT_ENTITY,
+  DEFAULT_POWER_ENTITY,
+  DEFAULT_SHUTDOWN_TIME_ENTITY,
   DEFAULT_TEMP_ENTITY,
-  DEFAULT_TIME_LEFT_ENTITY,
   registerStubHaElements,
 } from "../mocks/switcher-mock";
 
@@ -34,7 +37,7 @@ describe("SwitcherBoilerCardEditor", () => {
     return editor;
   }
 
-  it("setConfig defaults time_left_format to short and normalizes timer_values", () => {
+  it("setConfig defaults shutdown_time_format to short and normalizes timer_values", () => {
     const editor = new SwitcherBoilerCardEditor();
     editor.setConfig({
       type: "custom:switcher-boiler-card",
@@ -42,7 +45,7 @@ describe("SwitcherBoilerCardEditor", () => {
       timer_values: ["60", "15", "60", "0", "200", 30],
     });
 
-    expect(editor._config.time_left_format).toBe("short");
+    expect(editor._config.shutdown_time_format).toBe("short");
     expect(editor._config.timer_values).toEqual(["15", "30", "60"]);
   });
 
@@ -51,30 +54,53 @@ describe("SwitcherBoilerCardEditor", () => {
     editor.setConfig({
       type: "custom:switcher-boiler-card",
       entity: "switch.switcher_boiler",
-      time_left_format: "hh:mm:ss",
+      shutdown_time_format: "hh:mm:ss",
     });
 
-    expect(editor._config.time_left_format).toBe("hh:mm:ss");
+    expect(editor._config.shutdown_time_format).toBe("hh:mm:ss");
     expect(editor._config.timer_values).toEqual(["15", "30", "45", "60"]);
   });
 
-  it("filters ha-form schema based on time_left, icon_sensor, and color_thresholds", async () => {
+  it("enforces device_class filters on the 4 sensor selectors and filters dynamic schema fields", async () => {
     const editor = await mountEditor();
     const haForm = editor.shadowRoot!.querySelector("ha-form") as HTMLElement & {
-      schema: Array<{ name: string; type?: string }>;
+      schema: Array<{
+        name: string;
+        type?: string;
+        selector?: Record<string, any>;
+      }>;
     };
 
+    const byName = (name: string) =>
+      haForm.schema.find((f) => f.name === name);
+
+    expect(byName("shutdown_time")?.selector).toEqual({
+      entity: { domain: ["sensor"], device_class: ["timestamp"] },
+    });
+    expect(byName("auto_off")?.selector).toEqual({
+      entity: { domain: ["sensor"], device_class: ["duration"] },
+    });
+    expect(byName("current")?.selector).toEqual({
+      entity: { domain: ["sensor"], device_class: ["current"] },
+    });
+    expect(byName("power")?.selector).toEqual({
+      entity: { domain: ["sensor"], device_class: ["power"] },
+    });
+
     const baseNames = haForm.schema.map((f) => f.name);
-    expect(baseNames).not.toContain("time_left_format");
+    expect(baseNames).not.toContain("shutdown_time_format");
     expect(baseNames).not.toContain("temp_resolution");
     expect(baseNames).not.toContain("color_thresholds");
+    expect(baseNames).not.toContain("on_state_content");
+    expect(baseNames).not.toContain("off_state_content");
     expect(baseNames).not.toContain("timer_values");
     expect(haForm.schema.some((f) => f.type === "grid")).toBe(false);
 
-    // Enable time_left and icon_sensor (without color_thresholds)
+    // Populate shutdown_time, power, and icon_sensor -> state content fields appear with only populated options
     editor.setConfig(
       createMockConfig({
-        time_left: DEFAULT_TIME_LEFT_ENTITY,
+        shutdown_time: DEFAULT_SHUTDOWN_TIME_ENTITY,
+        power: DEFAULT_POWER_ENTITY,
         icon_sensor: DEFAULT_TEMP_ENTITY,
         color_thresholds: false,
       })
@@ -82,10 +108,24 @@ describe("SwitcherBoilerCardEditor", () => {
     await editor.updateComplete;
 
     const withSensors = haForm.schema.map((f) => f.name);
-    expect(withSensors).toContain("time_left_format");
+    expect(withSensors).toContain("shutdown_time_format");
     expect(withSensors).toContain("temp_resolution");
     expect(withSensors).toContain("color_thresholds");
+    expect(withSensors).toContain("on_state_content");
+    expect(withSensors).toContain("off_state_content");
     expect(haForm.schema.some((f) => f.type === "grid")).toBe(false);
+
+    const onSelector = byName("on_state_content")?.selector?.select;
+    expect(onSelector).toMatchObject({
+      multiple: true,
+      reorder: true,
+      mode: "dropdown",
+    });
+    expect(onSelector.options.map((o: { value: string }) => o.value)).toEqual([
+      "shutdown_time",
+      "power",
+      "temperature",
+    ]);
 
     // Enable color_thresholds as well -> threshold grid appears
     editor.setConfig(
@@ -96,6 +136,37 @@ describe("SwitcherBoilerCardEditor", () => {
     );
     await editor.updateComplete;
     expect(haForm.schema.some((f) => f.type === "grid")).toBe(true);
+  });
+
+  it("prunes cleared sensors from on_state_content and off_state_content on value-changed", async () => {
+    const editor = await mountEditor({
+      shutdown_time: DEFAULT_SHUTDOWN_TIME_ENTITY,
+      auto_off: DEFAULT_AUTO_OFF_ENTITY,
+      current: DEFAULT_CURRENT_ENTITY,
+      on_state_content: ["shutdown_time", "current"],
+      off_state_content: ["auto_off", "current"],
+    });
+
+    const events: Array<{ config: Record<string, unknown> }> = [];
+    editor.addEventListener("config-changed", (e: Event) => {
+      events.push((e as CustomEvent).detail);
+    });
+
+    const haForm = editor.shadowRoot!.querySelector("ha-form")!;
+    haForm.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: {
+          value: {
+            ...editor._config,
+            current: "",
+          },
+        },
+      })
+    );
+
+    expect(events).toHaveLength(1);
+    expect(events[0].config.on_state_content).toEqual(["shutdown_time"]);
+    expect(events[0].config.off_state_content).toEqual(["auto_off"]);
   });
 
   it("emits config-changed with sorted timer_values when checkboxes are toggled", async () => {
@@ -131,17 +202,26 @@ describe("SwitcherBoilerCardEditor", () => {
 
   it("_computeLabelCallback returns custom and localized labels", async () => {
     const editor = await mountEditor();
-    expect(editor._computeLabelCallback({ name: "time_left" })).toBe(
-      "Time Left Sensor (Optional)"
+    expect(editor._computeLabelCallback({ name: "shutdown_time" })).toBe(
+      "Shutdown time (Optional)"
     );
-    expect(editor._computeLabelCallback({ name: "time_left_format" })).toBe(
-      "Time Left Format (Optional)"
+    expect(editor._computeLabelCallback({ name: "shutdown_time_format" })).toBe(
+      "Shutdown time format (Optional)"
     );
-    expect(editor._computeLabelCallback({ name: "sensor_1" })).toBe(
-      "Sensor 1 - On state (Optional)"
+    expect(editor._computeLabelCallback({ name: "auto_off" })).toBe(
+      "Auto-off (Optional)"
     );
-    expect(editor._computeLabelCallback({ name: "sensor_2" })).toBe(
-      "Sensor 2 - On and Off state (Optional)"
+    expect(editor._computeLabelCallback({ name: "current" })).toBe(
+      "Current (Optional)"
+    );
+    expect(editor._computeLabelCallback({ name: "power" })).toBe(
+      "Power (Optional)"
+    );
+    expect(editor._computeLabelCallback({ name: "on_state_content" })).toBe(
+      "State content - On (Optional)"
+    );
+    expect(editor._computeLabelCallback({ name: "off_state_content" })).toBe(
+      "State content - Off (Optional)"
     );
     expect(editor._computeLabelCallback({ name: "icon_sensor" })).toBe(
       "Icon Sensor (Optional)"
@@ -161,8 +241,47 @@ describe("SwitcherBoilerCardEditor", () => {
     expect(editor._computeLabelCallback({ name: "color" })).toBe(
       "Color (Optional)"
     );
+    expect(editor._computeLabelCallback({ name: "entity" })).toBe("Entity");
     expect(editor._computeLabelCallback({ name: "name" })).toBe(
       "Name (Optional)"
     );
+  });
+
+  it("uses Hebrew fallback labels when HA locale is he and keys are absent", async () => {
+    const editor = await mountEditor();
+    (editor as unknown as { hass: unknown }).hass = createMockHass({
+      language: "he",
+      localize: () => "",
+    });
+    expect(editor._computeLabelCallback({ name: "shutdown_time" })).toBe(
+      "זמן כיבוי (Optional)"
+    );
+    expect(editor._computeLabelCallback({ name: "auto_off" })).toBe(
+      "כיבוי אוטומטי (Optional)"
+    );
+    expect(editor._computeLabelCallback({ name: "on_state_content" })).toBe(
+      "תוכן המצב - פעיל (Optional)"
+    );
+    expect(editor._computeLabelCallback({ name: "icon_sensor" })).toBe(
+      "חיישן אייקון (Optional)"
+    );
+    expect(editor._computeLabelCallback({ name: "color_thresholds" })).toBe(
+      "ספי צבע (Optional)"
+    );
+    expect(editor._computeLabelCallback({ name: "cold_threshold" })).toBe(
+      "סף קור"
+    );
+    expect(editor._computeLabelCallback({ name: "hot_threshold" })).toBe(
+      "סף חום"
+    );
+    expect(editor._computeLabelCallback({ name: "temp_resolution" })).toBe(
+      "רזולוציית טמפרטורה (Optional)"
+    );
+    await editor.updateComplete;
+    editor.requestUpdate();
+    await editor.updateComplete;
+    expect(
+      editor.shadowRoot!.querySelector(".timer-values-label")?.textContent?.trim()
+    ).toBe("ערכי טיימר (דקות) (Optional)");
   });
 });

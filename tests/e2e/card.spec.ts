@@ -30,14 +30,17 @@ test.describe("switcher-boiler-card E2E (Mock HA Harness)", () => {
     await page.goto("/tests/e2e/harness/index.html");
     await page.evaluate(() => {
       window.__e2e.mountCard({
-        sensor_1: "sensor.switcher_boiler_power_consumption",
-        sensor_2: "sensor.switcher_boiler_electric_current",
+        auto_off: "sensor.switcher_boiler_auto_off",
+        power: "sensor.switcher_boiler_power_consumption",
+        current: "sensor.switcher_boiler_electric_current",
+        on_state_content: ["power", "current"],
+        off_state_content: ["auto_off", "current"],
       });
     });
 
     const card = page.locator("switcher-boiler-card");
     await expect(card.locator("#name")).toHaveText("Boiler");
-    await expect(card.locator("#state")).toHaveText("Off • 0A");
+    await expect(card.locator("#state")).toHaveText("300 min • 0A");
     await expect(card.locator("ha-card")).not.toHaveClass(/active/);
 
     // Click power button -> toggles ON in mock HA controller
@@ -67,8 +70,9 @@ test.describe("switcher-boiler-card E2E (Mock HA Harness)", () => {
     await page.goto("/tests/e2e/harness/index.html");
     await page.evaluate(() => {
       window.__e2e.mountCard({
-        time_left: "sensor.switcher_boiler_remaining_time",
-        time_left_format: "short",
+        shutdown_time: "sensor.switcher_boiler_remaining_time",
+        shutdown_time_format: "short",
+        on_state_content: ["shutdown_time"],
         timer_values: ["15", "30", "60"],
       });
     });

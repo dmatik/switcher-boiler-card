@@ -1,0 +1,177 @@
+import type { HomeAssistant } from "./types";
+
+export type LocalizeKey =
+  | "shutdown_time"
+  | "shutdown_time_format"
+  | "auto_off"
+  | "current"
+  | "power"
+  | "temperature"
+  | "on_state_content"
+  | "off_state_content"
+  | "short_format_option"
+  | "icon_sensor"
+  | "color_thresholds"
+  | "cold_threshold"
+  | "hot_threshold"
+  | "temp_resolution"
+  | "timer_values";
+
+const FALLBACKS: Record<string, Record<LocalizeKey, string>> = {
+  en: {
+    shutdown_time: "Shutdown time",
+    shutdown_time_format: "Shutdown time format",
+    auto_off: "Auto-off",
+    current: "Current",
+    power: "Power",
+    temperature: "Temperature",
+    on_state_content: "State content - On",
+    off_state_content: "State content - Off",
+    short_format_option: "Short (15 min / 45 sec / 1:05)",
+    icon_sensor: "Icon Sensor",
+    color_thresholds: "Color Thresholds",
+    cold_threshold: "Cold Threshold",
+    hot_threshold: "Hot Threshold",
+    temp_resolution: "Temperature Resolution",
+    timer_values: "Timer Values (Minutes)",
+  },
+  he: {
+    shutdown_time: "זמן כיבוי",
+    shutdown_time_format: "פורמט זמן כיבוי",
+    auto_off: "כיבוי אוטומטי",
+    current: "זרם",
+    power: "הספק",
+    temperature: "טמפרטורה",
+    on_state_content: "תוכן המצב - פעיל",
+    off_state_content: "תוכן המצב - כבוי",
+    short_format_option: "קצר (15 דק׳ / 45 שנ׳ / 1:05)",
+    icon_sensor: "חיישן אייקון",
+    color_thresholds: "ספי צבע",
+    cold_threshold: "סף קור",
+    hot_threshold: "סף חום",
+    temp_resolution: "רזולוציית טמפרטורה",
+    timer_values: "ערכי טיימר (דקות)",
+  },
+};
+
+function getLanguage(hass?: HomeAssistant): string {
+  const lang = hass?.locale?.language || "en";
+  return lang.split("-")[0].toLowerCase();
+}
+
+function getFallback(key: LocalizeKey, hass?: HomeAssistant): string {
+  const lang = getLanguage(hass);
+  return FALLBACKS[lang]?.[key] ?? FALLBACKS.en[key];
+}
+
+function haLocalize(hass: HomeAssistant | undefined, key: string): string {
+  const result = hass?.localize?.(key);
+  return result && result !== key ? result : "";
+}
+
+/**
+ * Resolves a localized label for a card field or option, preferring Home
+ * Assistant's built-in translations and falling back to local translations.
+ */
+export function localizeField(
+  hass: HomeAssistant | undefined,
+  key: LocalizeKey
+): string {
+  switch (key) {
+    case "shutdown_time":
+      return (
+        haLocalize(
+          hass,
+          "component.switcher_kis.entity.sensor.shutdown_time.name"
+        ) || getFallback("shutdown_time", hass)
+      );
+    case "auto_off":
+      return (
+        haLocalize(
+          hass,
+          "component.switcher_kis.entity.sensor.auto_off.name"
+        ) || getFallback("auto_off", hass)
+      );
+    case "current":
+      return (
+        haLocalize(hass, "component.sensor.entity_component.current.name") ||
+        haLocalize(
+          hass,
+          "ui.dialogs.entity_registry.editor.device_classes.sensor.current"
+        ) ||
+        getFallback("current", hass)
+      );
+    case "power":
+      return (
+        haLocalize(hass, "component.sensor.entity_component.power.name") ||
+        haLocalize(
+          hass,
+          "ui.dialogs.entity_registry.editor.device_classes.sensor.power"
+        ) ||
+        getFallback("power", hass)
+      );
+    case "temperature":
+      return (
+        haLocalize(
+          hass,
+          "component.sensor.entity_component.temperature.name"
+        ) ||
+        haLocalize(
+          hass,
+          "ui.dialogs.entity_registry.editor.device_classes.sensor.temperature"
+        ) ||
+        getFallback("temperature", hass)
+      );
+    case "on_state_content": {
+      const stateContent = haLocalize(
+        hass,
+        "ui.panel.lovelace.editor.card.tile.state_content"
+      );
+      const onLabel = haLocalize(
+        hass,
+        "component.switch.entity_component._.state.on"
+      );
+      if (stateContent && onLabel) {
+        return `${stateContent} - ${onLabel}`;
+      }
+      return getFallback("on_state_content", hass);
+    }
+    case "off_state_content": {
+      const stateContent = haLocalize(
+        hass,
+        "ui.panel.lovelace.editor.card.tile.state_content"
+      );
+      const offLabel = haLocalize(
+        hass,
+        "component.switch.entity_component._.state.off"
+      );
+      if (stateContent && offLabel) {
+        return `${stateContent} - ${offLabel}`;
+      }
+      return getFallback("off_state_content", hass);
+    }
+    case "shutdown_time_format":
+    case "short_format_option":
+    case "icon_sensor":
+    case "color_thresholds":
+    case "cold_threshold":
+    case "hot_threshold":
+    case "temp_resolution":
+    case "timer_values":
+      return getFallback(key, hass);
+  }
+}
+
+/**
+ * Appends the localized "(Optional)" suffix to a field label.
+ */
+export function withOptional(
+  hass: HomeAssistant | undefined,
+  label: string
+): string {
+  const optional = haLocalize(
+    hass,
+    "ui.panel.lovelace.editor.card.config.optional"
+  );
+  return `${label} (${optional || "Optional"})`;
+}

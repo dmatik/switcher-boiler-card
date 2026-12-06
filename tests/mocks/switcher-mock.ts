@@ -3,7 +3,9 @@ import type { HassEntity, HassEntityStates } from "home-assistant-js-websocket";
 import type { HomeAssistant, LovelaceCardConfig } from "../../src/types";
 
 export const DEFAULT_ENTITY_ID = "switch.switcher_boiler";
-export const DEFAULT_TIME_LEFT_ENTITY = "sensor.switcher_boiler_remaining_time";
+export const DEFAULT_SHUTDOWN_TIME_ENTITY =
+  "sensor.switcher_boiler_shutdown_time";
+export const DEFAULT_AUTO_OFF_ENTITY = "sensor.switcher_boiler_auto_off";
 export const DEFAULT_POWER_ENTITY = "sensor.switcher_boiler_power_consumption";
 export const DEFAULT_CURRENT_ENTITY = "sensor.switcher_boiler_electric_current";
 export const DEFAULT_TEMP_ENTITY = "sensor.boiler_temperature";
@@ -33,15 +35,26 @@ export function createMockStates(
       friendly_name: "Switcher Boiler",
       icon: "mdi:water-boiler",
     }),
-    [DEFAULT_TIME_LEFT_ENTITY]: makeEntity(DEFAULT_TIME_LEFT_ENTITY, "00:00:00", {
-      friendly_name: "Remaining Time",
+    [DEFAULT_SHUTDOWN_TIME_ENTITY]: makeEntity(
+      DEFAULT_SHUTDOWN_TIME_ENTITY,
+      "00:00:00",
+      {
+        friendly_name: "Shutdown Time",
+      }
+    ),
+    [DEFAULT_AUTO_OFF_ENTITY]: makeEntity(DEFAULT_AUTO_OFF_ENTITY, "300", {
+      friendly_name: "Auto-off",
+      device_class: "duration",
+      unit_of_measurement: "min",
     }),
     [DEFAULT_POWER_ENTITY]: makeEntity(DEFAULT_POWER_ENTITY, "0", {
       friendly_name: "Power Consumption",
+      device_class: "power",
       unit_of_measurement: "W",
     }),
     [DEFAULT_CURRENT_ENTITY]: makeEntity(DEFAULT_CURRENT_ENTITY, "0", {
       friendly_name: "Electric Current",
+      device_class: "current",
       unit_of_measurement: "A",
     }),
     [DEFAULT_TEMP_ENTITY]: makeEntity(DEFAULT_TEMP_ENTITY, "42.5", {
@@ -65,7 +78,11 @@ export function createMockStates(
 const LOCALIZATIONS: Record<string, string> = {
   "component.switch.entity_component._.state.on": "On",
   "component.switch.entity_component._.state.off": "Off",
+  "component.sensor.entity_component.current.name": "Current",
+  "component.sensor.entity_component.power.name": "Power",
+  "component.sensor.entity_component.temperature.name": "Temperature",
   "ui.panel.lovelace.editor.card.tile.color": "Color",
+  "ui.panel.lovelace.editor.card.tile.state_content": "State content",
   "ui.panel.lovelace.editor.card.config.optional": "Optional",
   "ui.panel.lovelace.editor.card.generic.entity": "Entity",
   "ui.panel.lovelace.editor.card.generic.name": "Name",

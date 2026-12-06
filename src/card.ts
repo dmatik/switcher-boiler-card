@@ -48,15 +48,15 @@ export class SwitcherBoilerCard extends LitElement {
     this._syncTickTimer();
   }
 
-  private _isTimestampTimeLeft(): boolean {
-    const entityId = this.config?.time_left;
+  private _isTimestampShutdownTime(): boolean {
+    const entityId = this.config?.shutdown_time;
     if (!entityId) return false;
     const stateObj = this.hass?.states?.[entityId];
     return stateObj?.attributes?.device_class === "timestamp";
   }
 
   private _syncTickTimer(): void {
-    if (this._isTimestampTimeLeft()) {
+    if (this._isTimestampShutdownTime()) {
       this._startTickTimer();
     } else {
       this._stopTickTimer();
@@ -77,13 +77,13 @@ export class SwitcherBoilerCard extends LitElement {
     }
   }
 
-  private _timeLeftDisplay(): string {
-    const entityId = this.config.time_left;
+  private _shutdownTimeDisplay(): string {
+    const entityId = this.config.shutdown_time;
     const stateObj = this.hass.states[entityId];
     if (!stateObj) return "";
     if (stateObj.attributes?.device_class === "timestamp") {
       const remaining = this._remainingSeconds(stateObj.state, this._now);
-      return this.config.time_left_format === "hh:mm:ss"
+      return this.config.shutdown_time_format === "hh:mm:ss"
         ? this._formatDigital(remaining)
         : this._formatShort(remaining);
     }
@@ -176,41 +176,71 @@ export class SwitcherBoilerCard extends LitElement {
     return "var(--red-color, #f44336)";
   }
 
+  private _formatAutoOff(entityId?: string): string | null {
+    if (!entityId) return null;
+    const stateObj = this.hass?.states?.[entityId];
+    if (
+      !stateObj ||
+      stateObj.state === "unknown" ||
+      stateObj.state === "unavailable"
+    ) {
+      return null;
+    }
+    const numericValue = Number(stateObj.state);
+    if (Number.isNaN(numericValue)) return null;
+    return this._formatUnit(numericValue, "minute");
+  }
+
   private _formatSensorReading(entityId?: string): string | null {
     if (!entityId) return null;
     const stateObj = this.hass?.states?.[entityId];
-    if (!stateObj) return null;
+    if (
+      !stateObj ||
+      stateObj.state === "unknown" ||
+      stateObj.state === "unavailable"
+    ) {
+      return null;
+    }
     const unit = stateObj.attributes?.unit_of_measurement ?? "";
     return `${stateObj.state}${unit}`;
   }
 
+  private _formatStateContentItem(key: string): string | null {
+    switch (key) {
+      case "shutdown_time":
+        return this.config.shutdown_time
+          ? this._shutdownTimeDisplay() || null
+          : null;
+      case "auto_off":
+        return this._formatAutoOff(this.config.auto_off);
+      case "current":
+        return this._formatSensorReading(this.config.current);
+      case "power":
+        return this._formatSensorReading(this.config.power);
+      case "temperature":
+        return this._formatSensorReading(this.config.icon_sensor);
+      default:
+        return null;
+    }
+  }
+
   private _buildDisplayState(isOn: boolean): string {
-    const parts: string[] = [];
+    const items: string[] = isOn
+      ? this.config.on_state_content || []
+      : this.config.off_state_content || [];
 
-    if (isOn) {
-      if (this.config.time_left) {
-        const timeLeft = this._timeLeftDisplay();
-        if (timeLeft) parts.push(timeLeft);
-      }
-      const sensor1 = this._formatSensorReading(this.config.sensor_1);
-      if (sensor1) parts.push(sensor1);
+    const parts = items
+      .map((item) => this._formatStateContentItem(item))
+      .filter((value): value is string => Boolean(value));
 
-      const sensor2 = this._formatSensorReading(this.config.sensor_2);
-      if (sensor2) parts.push(sensor2);
-
-      if (parts.length === 0) {
-        parts.push(
-          this.hass.localize("component.switch.entity_component._.state.on") ||
-            "on"
-        );
-      }
-    } else {
+    if (parts.length === 0) {
       parts.push(
-        this.hass.localize("component.switch.entity_component._.state.off") ||
-          "off"
+        this.hass.localize(
+          isOn
+            ? "component.switch.entity_component._.state.on"
+            : "component.switch.entity_component._.state.off"
+        ) || (isOn ? "on" : "off")
       );
-      const sensor2 = this._formatSensorReading(this.config.sensor_2);
-      if (sensor2) parts.push(sensor2);
     }
 
     return parts.join(" • ");
@@ -226,11 +256,14 @@ export class SwitcherBoilerCard extends LitElement {
       name: "Boiler",
       entity: "",
       icon: "",
-      time_left: "",
-      time_left_format: "short",
-      sensor_1: "",
-      sensor_2: "",
+      shutdown_time: "",
+      shutdown_time_format: "short",
+      auto_off: "",
+      current: "",
+      power: "",
       icon_sensor: "",
+      on_state_content: [],
+      off_state_content: [],
       color_thresholds: false,
       cold_threshold: 20,
       hot_threshold: 50,
