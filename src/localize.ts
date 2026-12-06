@@ -17,6 +17,8 @@ export type LocalizeKey =
   | "temp_resolution"
   | "timer_values"
   | "show_buttons"
+  | "sensors"
+  | "content"
   | "history"
   | "settings"
   | "related"
@@ -41,6 +43,8 @@ const FALLBACKS: Record<string, Record<LocalizeKey, string>> = {
     temp_resolution: "Temperature Resolution",
     timer_values: "Timer Values (Minutes)",
     show_buttons: "Show buttons",
+    sensors: "Sensors",
+    content: "Content",
     history: "History",
     settings: "Settings",
     related: "Related",
@@ -64,6 +68,8 @@ const FALLBACKS: Record<string, Record<LocalizeKey, string>> = {
     temp_resolution: "רזולוציית טמפרטורה",
     timer_values: "ערכי טיימר (דקות)",
     show_buttons: "הצג כפתורים",
+    sensors: "חיישנים",
+    content: "תוכן",
     history: "היסטוריה",
     settings: "הגדרות",
     related: "קשורים",
@@ -196,6 +202,12 @@ export function localizeField(
         haLocalize(hass, "ui.common.menu") ||
         getFallback("menu", hass)
       );
+    case "content":
+      return (
+        haLocalize(hass, "ui.panel.lovelace.editor.card.tile.content") ||
+        getFallback("content", hass)
+      );
+    case "sensors":
     case "shutdown_time_format":
     case "short_format_option":
     case "icon_sensor":

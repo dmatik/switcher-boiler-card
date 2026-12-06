@@ -241,7 +241,7 @@ test.describe("switcher-boiler-card E2E (Mock HA Harness)", () => {
     await expect(card.locator("ha-card")).toHaveClass(/active/);
   });
 
-  test("editor renders timer checkboxes and emits config-changed", async ({
+  test("editor renders collapsed Sensors and Content panels and emits config-changed", async ({
     page,
   }) => {
     await page.goto("/tests/e2e/harness/index.html");
@@ -250,7 +250,20 @@ test.describe("switcher-boiler-card E2E (Mock HA Harness)", () => {
     });
 
     const editor = page.locator("switcher-boiler-card-editor");
+    const sensorsPanel = editor.locator('ha-expansion-panel[data-section="sensors"]');
+    const contentPanel = editor.locator('ha-expansion-panel[data-section="content"]');
+
+    await expect(sensorsPanel).not.toHaveAttribute("expanded", "");
+    await expect(contentPanel).not.toHaveAttribute("expanded", "");
+
     const checkbox90 = editor.locator('input[type="checkbox"][value="90"]');
+    await expect(checkbox90).toBeHidden();
+
+    // Expand Content section to reveal timer checkboxes
+    await contentPanel.locator(".summary").click();
+    await expect(contentPanel).toHaveAttribute("expanded", "");
+    await expect(checkbox90).toBeVisible();
+
     await checkbox90.check();
 
     const events = await page.evaluate(() => window.__e2e.configChangedEvents);
