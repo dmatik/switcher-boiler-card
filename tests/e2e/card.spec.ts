@@ -15,11 +15,13 @@ test.describe("switcher-boiler-card E2E (Mock HA Harness)", () => {
     const registered = await page.evaluate(() => ({
       card: Boolean(customElements.get("switcher-boiler-card")),
       editor: Boolean(customElements.get("switcher-boiler-card-editor")),
+      dialog: Boolean(customElements.get("switcher-boiler-more-info-dialog")),
       customCards: (window.customCards || []).map((c) => c.type),
     }));
 
     expect(registered.card).toBe(true);
     expect(registered.editor).toBe(true);
+    expect(registered.dialog).toBe(true);
     expect(registered.customCards).toContain("switcher-boiler-card");
     expect(errors).toEqual([]);
   });
@@ -144,7 +146,7 @@ test.describe("switcher-boiler-card E2E (Mock HA Harness)", () => {
     ).toBe("var(--red-color, #f44336)");
   });
 
-  test("renders hui-warning for missing entity and dispatches hass-more-info on tap", async ({
+  test("renders hui-warning for missing entity and handles custom more-info popup + icon_sensor tap", async ({
     page,
   }) => {
     await page.goto("/tests/e2e/harness/index.html");
@@ -156,23 +158,48 @@ test.describe("switcher-boiler-card E2E (Mock HA Harness)", () => {
       "Entity not found: switch.does_not_exist"
     );
 
-    // Mount valid card with icon_sensor and dispatch action events
+    // Mount valid card with populated sensors and dispatch action events
     await page.evaluate(async () => {
-      window.__e2e.mountCard({ icon_sensor: "sensor.boiler_temperature" });
+      window.__e2e.mountCard({
+        power: "sensor.switcher_boiler_power_consumption",
+        auto_off: "sensor.switcher_boiler_auto_off",
+        icon_sensor: "sensor.boiler_temperature",
+        timer_values: ["15", "30", "45"],
+      });
       const card = document.querySelector("switcher-boiler-card");
       await card.updateComplete;
-      card.shadowRoot
-        .querySelector("ha-tile-container")
-        .dispatchEvent(new CustomEvent("action", { detail: { action: "tap" } }));
+      // Icon tap with icon_sensor dispatches native hass-more-info for temperature sensor
       card.shadowRoot
         .querySelector("ha-tile-icon")
         .dispatchEvent(new CustomEvent("action", { detail: { action: "tap" } }));
+      // Card tap opens custom more-info dialog
+      card.shadowRoot
+        .querySelector("ha-tile-container")
+        .dispatchEvent(new CustomEvent("action", { detail: { action: "tap" } }));
     });
+
+    const card = page.locator("switcher-boiler-card");
+    const dialog = card.locator("switcher-boiler-more-info-dialog");
+    await expect(dialog.locator(".dialog-content")).toBeVisible();
+    await expect(dialog.locator(".state-value")).toHaveText("Off • 42.5°C");
+    await expect(dialog.locator(".sensor-row")).toHaveCount(2);
+
+    // Cycle timer and toggle boiler inside custom popup
+    await dialog.locator("ha-control-button.timer-value").click();
+    await expect(dialog.locator("ha-control-button.timer-value")).toHaveText("30");
+    await expect(card.locator("ha-control-button.timer-value").first()).toHaveText("30");
+
+    await dialog.locator("ha-control-button.power").click();
+    await expect(dialog.locator(".state-value")).toHaveText("On • 42.5°C");
+
+    // Click sensor row -> closes custom dialog and emits native hass-more-info
+    await dialog.locator(".sensor-row").nth(1).click();
+    await expect(dialog).toHaveCount(0);
 
     const events = await page.evaluate(() => window.__e2e.moreInfoEvents);
     expect(events).toEqual([
-      { entityId: "switch.switcher_boiler" },
       { entityId: "sensor.boiler_temperature" },
+      { entityId: "sensor.switcher_boiler_power_consumption" },
     ]);
   });
 

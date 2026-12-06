@@ -1,0 +1,326 @@
+import { html, LitElement, nothing, TemplateResult } from "lit";
+import { property } from "lit/decorators.js";
+import { classMap } from "lit/directives/class-map.js";
+import { styleMap } from "lit/directives/style-map.js";
+import type { HassEntity } from "home-assistant-js-websocket";
+import { localizeField, type LocalizeKey } from "./localize";
+import styles from "./more-info-dialog.styles";
+import type { HomeAssistant, LovelaceCardConfig } from "./types";
+import {
+  computeTileColor,
+  formatAutoOff,
+  formatSensorReading,
+  formatShutdownTime,
+} from "./utils";
+
+type MoreInfoView = "info" | "history" | "settings" | "related";
+
+interface PopulatedSensor {
+  configKey: string;
+  entityId: string;
+  stateObj: HassEntity;
+  label: string;
+  value: string;
+}
+
+const SENSOR_FIELDS: Array<{ configKey: string; labelKey: LocalizeKey }> = [
+  { configKey: "shutdown_time", labelKey: "shutdown_time" },
+  { configKey: "auto_off", labelKey: "auto_off" },
+  { configKey: "power", labelKey: "power" },
+  { configKey: "current", labelKey: "current" },
+];
+
+export class SwitcherBoilerMoreInfoDialog extends LitElement {
+  @property({ attribute: false }) hass!: HomeAssistant;
+  @property({ attribute: false }) config!: LovelaceCardConfig;
+  @property({ type: Boolean }) open = false;
+  @property({ type: String }) timerValue = "15";
+  @property({ type: Number }) now: number = Date.now();
+
+  static styles = styles;
+
+  render() {
+    if (!this.open || !this.hass || !this.config) {
+      return nothing;
+    }
+
+    const entityId = this.config.entity;
+    const entityState = this.hass.states[entityId];
+    if (!entityState) {
+      return nothing;
+    }
+
+    const friendlyName =
+      entityState.attributes?.friendly_name || "Unknown Entity";
+    const displayName = this.config.name || friendlyName || "Boiler";
+    const isOn = entityState.state === "on";
+    const tileColor = computeTileColor(isOn, this.config.color);
+    const dialogStyle = tileColor ? { "--tile-color": tileColor } : {};
+
+    const body = this._renderBody(entityState, isOn);
+    const headerActions = this._renderHeaderActions(entityId);
+
+    // HA 2026.3+ provides ha-adaptive-dialog; fall back to ha-dialog on HA 2026.2.
+    if (customElements.get("ha-adaptive-dialog")) {
+      return html`
+        <ha-adaptive-dialog
+          .hass=${this.hass}
+          .open=${this.open}
+          .headerTitle=${displayName}
+          .flexContent=${true}
+          .allowModeChange=${true}
+          style=${styleMap(dialogStyle)}
+          @closed=${this._handleClosed}
+        >
+          ${headerActions} ${body}
+        </ha-adaptive-dialog>
+      `;
+    }
+
+    return html`
+      <ha-dialog
+        .hass=${this.hass}
+        .open=${this.open}
+        .headerTitle=${displayName}
+        style=${styleMap(dialogStyle)}
+        @closed=${this._handleClosed}
+      >
+        ${headerActions} ${body}
+      </ha-dialog>
+    `;
+  }
+
+  private _renderHeaderActions(entityId: string): TemplateResult {
+    const showSettings = this.hass.user?.is_admin !== false;
+    const historyLabel = localizeField(this.hass, "history");
+    const settingsLabel = localizeField(this.hass, "settings");
+    const menuLabel = localizeField(this.hass, "menu");
+    const relatedLabel = localizeField(this.hass, "related");
+    const infoLabel = localizeField(this.hass, "info");
+
+    return html`
+      <ha-icon-button
+        slot="headerActionItems"
+        .label=${historyLabel}
+        @click=${() => this._requestNativeMoreInfo(entityId, "history")}
+      >
+        <ha-icon icon="mdi:chart-box-outline"></ha-icon>
+      </ha-icon-button>
+      ${showSettings
+        ? html`
+            <ha-icon-button
+              slot="headerActionItems"
+              .label=${settingsLabel}
+              @click=${() => this._requestNativeMoreInfo(entityId, "settings")}
+            >
+              <ha-icon icon="mdi:cog-outline"></ha-icon>
+            </ha-icon-button>
+          `
+        : nothing}
+      <ha-dropdown
+        slot="headerActionItems"
+        placement="bottom-end"
+        @wa-select=${this._handleMenuSelect}
+      >
+        <ha-icon-button slot="trigger" .label=${menuLabel}>
+          <ha-icon icon="mdi:dots-vertical"></ha-icon>
+        </ha-icon-button>
+        <ha-dropdown-item value="related">${relatedLabel}</ha-dropdown-item>
+        <ha-dropdown-item value="info">${infoLabel}</ha-dropdown-item>
+      </ha-dropdown>
+    `;
+  }
+
+  private _renderBody(entityState: HassEntity, isOn: boolean): TemplateResult {
+    const stateLabel =
+      this.hass.formatEntityState?.(entityState) ||
+      this.hass.localize(
+        isOn
+          ? "component.switch.entity_component._.state.on"
+          : "component.switch.entity_component._.state.off"
+      ) ||
+      (isOn ? "On" : "Off");
+
+    const tempReading = this._getTemperatureReading();
+    const sensors = this._getPopulatedSensors();
+
+    return html`
+      <div class="dialog-content">
+        <div class="state-header">
+          <p class="state-value"><span>${stateLabel}</span>${tempReading
+            ? html`<span> • </span><button
+                  type="button"
+                  class="state-temp-button"
+                  @click=${() =>
+                    this._requestNativeMoreInfo(this.config.icon_sensor)}
+                >${tempReading}</button>`
+            : nothing}</p>
+          <p class="state-last-changed">
+            <ha-relative-time
+              .hass=${this.hass}
+              .datetime=${entityState.last_changed}
+            ></ha-relative-time>
+          </p>
+        </div>
+
+        ${sensors.length > 0
+          ? html`
+              <div class="sensors-list" role="list">
+                ${sensors.map(
+                  (sensor) => html`
+                    <button
+                      type="button"
+                      class="sensor-row"
+                      role="listitem"
+                      @click=${() => this._requestNativeMoreInfo(sensor.entityId)}
+                    >
+                      <ha-state-icon
+                        .hass=${this.hass}
+                        .stateObj=${sensor.stateObj}
+                      ></ha-state-icon>
+                      <span class="sensor-name">${sensor.label}</span>
+                      <span class="sensor-value">${sensor.value}</span>
+                    </button>
+                  `
+                )}
+              </div>
+            `
+          : nothing}
+
+        <div class="controls-section">
+          <ha-control-button-group>
+            <ha-control-button
+              class=${classMap({ power: true, active: isOn })}
+              .label=${isOn ? "Turn off" : "Turn on"}
+              @click=${this._toggleBoiler}
+            >
+              <ha-icon icon="mdi:power"></ha-icon>
+            </ha-control-button>
+            <ha-control-button
+              .label=${`Turn on for ${this.timerValue} min`}
+              @click=${this._turnOnBoilerWithTimer}
+            >
+              <ha-icon icon="mdi:timer-outline"></ha-icon>
+            </ha-control-button>
+            <ha-control-button
+              class="timer-value"
+              .label=${`Timer: ${this.timerValue} min`}
+              @click=${this._cycleTimerValue}
+            ><span class="timer-value-text">${this.timerValue}</span></ha-control-button>
+          </ha-control-button-group>
+        </div>
+      </div>
+    `;
+  }
+
+  private _getTemperatureReading(): string | null {
+    const entityId = this.config.icon_sensor;
+    if (!entityId) return null;
+    const stateObj = this.hass.states[entityId];
+    if (
+      !stateObj ||
+      stateObj.state === "unknown" ||
+      stateObj.state === "unavailable"
+    ) {
+      return null;
+    }
+    return (
+      this.hass.formatEntityState?.(stateObj) ||
+      formatSensorReading(this.hass, entityId)
+    );
+  }
+
+  private _getPopulatedSensors(): PopulatedSensor[] {
+    const result: PopulatedSensor[] = [];
+
+    for (const { configKey, labelKey } of SENSOR_FIELDS) {
+      const entityId = this.config[configKey];
+      if (!entityId) continue;
+
+      const stateObj = this.hass.states[entityId];
+      if (!stateObj) continue;
+
+      const label = localizeField(this.hass, labelKey);
+      const value = this._formatSensorValue(configKey, entityId, stateObj);
+
+      result.push({ configKey, entityId, stateObj, label, value });
+    }
+
+    return result;
+  }
+
+  private _formatSensorValue(
+    configKey: string,
+    entityId: string,
+    stateObj: HassEntity
+  ): string {
+    if (configKey === "shutdown_time") {
+      return formatShutdownTime(this.hass, this.config, this.now) || stateObj.state;
+    }
+    if (configKey === "auto_off") {
+      return (
+        formatAutoOff(this.hass, entityId) ||
+        this.hass.formatEntityState?.(stateObj) ||
+        stateObj.state
+      );
+    }
+    return (
+      this.hass.formatEntityState?.(stateObj) ||
+      formatSensorReading(this.hass, entityId) ||
+      stateObj.state
+    );
+  }
+
+  private _handleClosed(): void {
+    this.dispatchEvent(
+      new CustomEvent("switcher-dialog-closed", {
+        bubbles: true,
+        composed: true,
+      })
+    );
+  }
+
+  private _handleMenuSelect(
+    event: CustomEvent<{ item?: { value?: string } }>
+  ): void {
+    const view = event.detail?.item?.value as MoreInfoView | undefined;
+    if (!view || !this.config?.entity) return;
+    this._requestNativeMoreInfo(this.config.entity, view);
+  }
+
+  private _requestNativeMoreInfo(entityId: string, view?: MoreInfoView): void {
+    if (!entityId) return;
+    this.dispatchEvent(
+      new CustomEvent("open-native-more-info", {
+        bubbles: true,
+        composed: true,
+        detail: view ? { entityId, view } : { entityId },
+      })
+    );
+  }
+
+  private _toggleBoiler(event: MouseEvent): void {
+    event.stopPropagation();
+    event.preventDefault();
+    this.hass.callService("homeassistant", "toggle", {
+      entity_id: this.config.entity,
+    });
+  }
+
+  private _turnOnBoilerWithTimer(event: MouseEvent): void {
+    event.stopPropagation();
+    event.preventDefault();
+    this.hass.callService("switcher_kis", "turn_on_with_timer", {
+      entity_id: this.config.entity,
+      timer_minutes: this.timerValue,
+    });
+  }
+
+  private _cycleTimerValue(event: MouseEvent): void {
+    event.stopPropagation();
+    event.preventDefault();
+    this.dispatchEvent(
+      new CustomEvent("timer-value-cycle", { bubbles: true, composed: true })
+    );
+  }
+}

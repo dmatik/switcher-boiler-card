@@ -87,6 +87,11 @@ const LOCALIZATIONS: Record<string, string> = {
   "ui.panel.lovelace.editor.card.generic.entity": "Entity",
   "ui.panel.lovelace.editor.card.generic.name": "Name",
   "ui.panel.lovelace.editor.card.generic.icon": "Icon",
+  "ui.dialogs.more_info_control.history": "History",
+  "ui.dialogs.more_info_control.settings": "Settings",
+  "ui.dialogs.more_info_control.related": "Related",
+  "ui.dialogs.more_info_control.info": "Info",
+  "ui.common.menu": "Menu",
 };
 
 export interface MockHassOptions {
@@ -132,6 +137,11 @@ const STUB_HA_TAGS = [
   "ha-icon",
   "ha-form",
   "hui-warning",
+  "ha-dialog",
+  "ha-icon-button",
+  "ha-dropdown",
+  "ha-dropdown-item",
+  "ha-relative-time",
 ] as const;
 
 export function registerStubHaElements(): void {

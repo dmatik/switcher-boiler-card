@@ -38,6 +38,56 @@ defineStub("ha-state-icon", `<slot></slot>`);
 defineStub("ha-icon", `<slot></slot>`);
 defineStub("ha-form", `<div class="ha-form-stub"></div>`);
 defineStub("hui-warning", `<div class="warning" style="color: #b71c1c;"><slot></slot></div>`);
+defineStub("ha-icon-button", `<button type="button" style="background:none;border:none;cursor:pointer;padding:4px;"><slot></slot></button>`);
+defineStub("ha-dropdown", `<div class="dropdown"><slot name="trigger"></slot><div class="menu"><slot></slot></div></div>`);
+defineStub("ha-dropdown-item", `<div class="dropdown-item"><slot></slot></div>`);
+defineStub("ha-relative-time", `<span class="relative-time">just now</span>`);
+
+if (!customElements.get("ha-adaptive-dialog")) {
+  customElements.define(
+    "ha-adaptive-dialog",
+    class extends HTMLElement {
+      connectedCallback() {
+        if (!this.shadowRoot) {
+          const shadow = this.attachShadow({ mode: "open" });
+          shadow.innerHTML = `
+            <style>
+              :host { display: block; position: fixed; inset: 0; background: rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center; z-index: 100; }
+              .dialog { background: #fff; border-radius: 16px; min-width: 320px; max-width: 480px; width: 90%; box-shadow: 0 8px 24px rgba(0,0,0,0.2); overflow: hidden; }
+              .header { display: flex; align-items: center; padding: 12px 16px; border-bottom: 1px solid #eee; gap: 8px; }
+              .title { flex: 1; font-weight: 500; font-size: 18px; }
+              .actions { display: flex; align-items: center; gap: 4px; }
+              .body { padding: 16px; }
+            </style>
+            <div class="dialog" role="dialog">
+              <div class="header">
+                <button class="close-btn" type="button" aria-label="Close">✕</button>
+                <span class="title"></span>
+                <div class="actions"><slot name="headerActionItems"></slot></div>
+              </div>
+              <div class="body"><slot></slot></div>
+            </div>
+          `;
+          shadow.querySelector(".close-btn").addEventListener("click", () => {
+            this.dispatchEvent(new CustomEvent("closed", { bubbles: true, composed: true }));
+          });
+        }
+        this._sync();
+      }
+      set headerTitle(val) {
+        this._headerTitle = val;
+        this._sync();
+      }
+      get headerTitle() {
+        return this._headerTitle;
+      }
+      _sync() {
+        const titleEl = this.shadowRoot?.querySelector(".title");
+        if (titleEl) titleEl.textContent = this._headerTitle || "";
+      }
+    }
+  );
+}
 
 window.loadCardHelpers = async () => ({
   createCardElement: async () => document.createElement("div"),
@@ -56,6 +106,11 @@ const LOCALIZATIONS = {
   "ui.panel.lovelace.editor.card.generic.entity": "Entity",
   "ui.panel.lovelace.editor.card.generic.name": "Name",
   "ui.panel.lovelace.editor.card.generic.icon": "Icon",
+  "ui.dialogs.more_info_control.history": "History",
+  "ui.dialogs.more_info_control.settings": "Settings",
+  "ui.dialogs.more_info_control.related": "Related",
+  "ui.dialogs.more_info_control.info": "Info",
+  "ui.common.menu": "Menu",
 };
 
 function makeEntity(entityId, state, attributes = {}) {
