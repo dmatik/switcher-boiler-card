@@ -1,0 +1,14 @@
+template:
+  - switch:
+      - unique_id: switcher_boiler_dummy
+        name: "Switcher Boiler Dummy"
+        icon: mdi:water-boiler
+        state: "{{ is_state('input_boolean.switcher_boiler_dummy', 'on') }}"
+        turn_on:
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.switcher_boiler_dummy
+        turn_off:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.switcher_boiler_dummy
