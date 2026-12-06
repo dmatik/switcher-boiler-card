@@ -1,61 +1,18 @@
 import { html, LitElement } from "lit";
 import { state } from "lit/decorators.js";
 import styles from "./editor.styles";
+import { localizeField, type LocalizeKey, withOptional } from "./localize";
 import type { HomeAssistant, LovelaceCardConfig } from "./types";
 
-const SCHEMA = [
-  { name: "entity", selector: { entity: { domain: ["switch"] } } },
-  { name: "name", selector: { text: {} } },
-  { name: "icon", selector: { icon: {} }, context: { icon_entity: "entity" } },
-  {
-    name: "color",
-    selector: {
-      ui_color: {
-        default_color: "red",
-        include_state: true,
-        include_none: false,
-      },
-    },
-  },
-  { name: "time_left", selector: { entity: { domain: ["sensor"] } } },
-  {
-    name: "time_left_format",
-    selector: {
-      select: {
-        mode: "dropdown",
-        options: [
-          { value: "short", label: "Short (15 min / 45 sec / 1:05)" },
-          { value: "hh:mm:ss", label: "hh:mm:ss" },
-        ],
-      },
-    },
-  },
-  { name: "sensor_1", selector: { entity: { domain: ["sensor"] } } },
-  { name: "sensor_2", selector: { entity: { domain: ["sensor"] } } },
-  { name: "icon_sensor", selector: { entity: { domain: ["sensor"] } } },
-  { name: "color_thresholds", selector: { boolean: {} } },
-  {
-    type: "grid",
-    name: "",
-    schema: [
-      {
-        name: "cold_threshold",
-        selector: { number: { min: 10, max: 80, step: 1, mode: "slider" } },
-      },
-      {
-        name: "hot_threshold",
-        selector: { number: { min: 10, max: 80, step: 1, mode: "slider" } },
-      },
-    ],
-  },
-  {
-    name: "temp_resolution",
-    selector: { number: { min: 0, max: 2, step: 1, mode: "slider" } },
-  },
-  {
-    name: "timer_values",
-    selector: {},
-  },
+const STATE_CONTENT_FIELDS: Array<{
+  configKey: string;
+  optionKey: LocalizeKey;
+}> = [
+  { configKey: "shutdown_time", optionKey: "shutdown_time" },
+  { configKey: "auto_off", optionKey: "auto_off" },
+  { configKey: "current", optionKey: "current" },
+  { configKey: "power", optionKey: "power" },
+  { configKey: "icon_sensor", optionKey: "temperature" },
 ];
 
 const fireEvent = (
@@ -86,7 +43,7 @@ export class SwitcherBoilerCardEditor extends LitElement {
     this._config = {
       ...config,
       // The card renders `short` when the key is absent, so show that in the UI.
-      time_left_format: config.time_left_format ?? "short",
+      shutdown_time_format: config.shutdown_time_format ?? "short",
       timer_values: [
         ...new Set(
           (config.timer_values || ["15", "30", "45", "60"])
@@ -99,6 +56,124 @@ export class SwitcherBoilerCardEditor extends LitElement {
     };
   }
 
+  private _getPopulatedStateContentKeys(config: LovelaceCardConfig): string[] {
+    return STATE_CONTENT_FIELDS.filter(({ configKey }) =>
+      Boolean(config[configKey])
+    ).map(({ optionKey }) => optionKey);
+  }
+
+  private _getSchema() {
+    const stateContentOptions = STATE_CONTENT_FIELDS.filter(({ configKey }) =>
+      Boolean(this._config[configKey])
+    ).map(({ optionKey }) => ({
+      value: optionKey,
+      label: localizeField(this.hass, optionKey),
+    }));
+
+    const schema: Array<Record<string, any>> = [
+      { name: "entity", selector: { entity: { domain: ["switch"] } } },
+      { name: "name", selector: { text: {} } },
+      {
+        name: "icon",
+        selector: { icon: {} },
+        context: { icon_entity: "entity" },
+      },
+      {
+        name: "color",
+        selector: {
+          ui_color: {
+            default_color: "red",
+            include_state: true,
+            include_none: false,
+          },
+        },
+      },
+      {
+        name: "shutdown_time",
+        selector: { entity: { domain: ["sensor"], device_class: ["timestamp"] } },
+      },
+    ];
+
+    if (this._config.shutdown_time) {
+      schema.push({
+        name: "shutdown_time_format",
+        selector: {
+          select: {
+            mode: "dropdown",
+            options: [
+              {
+                value: "short",
+                label: localizeField(this.hass, "short_format_option"),
+              },
+              { value: "hh:mm:ss", label: "hh:mm:ss" },
+            ],
+          },
+        },
+      });
+    }
+
+    schema.push(
+      {
+        name: "auto_off",
+        selector: { entity: { domain: ["sensor"], device_class: ["duration"] } },
+      },
+      {
+        name: "current",
+        selector: { entity: { domain: ["sensor"], device_class: ["current"] } },
+      },
+      {
+        name: "power",
+        selector: { entity: { domain: ["sensor"], device_class: ["power"] } },
+      },
+      { name: "icon_sensor", selector: { entity: { domain: ["sensor"] } } }
+    );
+
+    if (this._config.icon_sensor) {
+      schema.push({ name: "color_thresholds", selector: { boolean: {} } });
+      if (this._config.color_thresholds) {
+        schema.push({
+          type: "grid",
+          name: "",
+          schema: [
+            {
+              name: "cold_threshold",
+              selector: {
+                number: { min: 10, max: 80, step: 1, mode: "slider" },
+              },
+            },
+            {
+              name: "hot_threshold",
+              selector: {
+                number: { min: 10, max: 80, step: 1, mode: "slider" },
+              },
+            },
+          ],
+        });
+      }
+      schema.push({
+        name: "temp_resolution",
+        selector: { number: { min: 0, max: 2, step: 1, mode: "slider" } },
+      });
+    }
+
+    if (stateContentOptions.length > 0) {
+      const stateContentSelector = {
+        select: {
+          multiple: true,
+          reorder: true,
+          mode: "dropdown",
+          options: stateContentOptions,
+        },
+      };
+      schema.push(
+        { name: "on_state_content", selector: stateContentSelector },
+        { name: "off_state_content", selector: stateContentSelector }
+      );
+    }
+
+    return schema;
+  }
+
   render() {
     if (!this.hass || !this._config) {
       return html``;
@@ -108,36 +183,7 @@ export class SwitcherBoilerCardEditor extends LitElement {
       <ha-form
         .hass=${this.hass}
         .data=${this._config}
-        .schema=${SCHEMA.filter((field) => {
-          if (
-            field.name === "temp_resolution" ||
-            field.name === "color_thresholds"
-          ) {
-            return !!this._config.icon_sensor;
-          }
-
-          // Match the unnamed grid that contains cold_threshold and hot_threshold
-          if (
-            field.type === "grid" &&
-            Array.isArray(field.schema) &&
-            field.schema.some((f) => f.name === "cold_threshold") &&
-            field.schema.some((f) => f.name === "hot_threshold")
-          ) {
-            return (
-              !!this._config.icon_sensor && !!this._config.color_thresholds
-            );
-          }
-
-          if (field.name === "timer_values") {
-            return false;
-          }
-
-          if (field.name === "time_left_format") {
-            return !!this._config.time_left;
-          }
-
-          return true;
-        })}
+        .schema=${this._getSchema()}
         .computeLabel=${this._computeLabelCallback}
         @value-changed=${this._valueChanged}
       ></ha-form>
@@ -162,7 +208,9 @@ export class SwitcherBoilerCardEditor extends LitElement {
     const selectedValues = this._config.timer_values || [];
 
     return html`
-      <div class="timer-values-label">Timer Values (Minutes) (Optional)</div>
+      <div class="timer-values-label">
+        ${withOptional(this.hass, localizeField(this.hass, "timer_values"))}
+      </div>
       <div class="timer-values">
         ${timerValues.map(
           (option) => html`
@@ -201,30 +249,41 @@ export class SwitcherBoilerCardEditor extends LitElement {
     );
   }
 
-  _valueChanged = (ev: CustomEvent) =>
-    fireEvent(this, "config-changed", { config: ev.detail.value });
+  _valueChanged = (ev: CustomEvent) => {
+    const nextConfig = { ...ev.detail.value };
+    const validKeys = new Set(this._getPopulatedStateContentKeys(nextConfig));
+
+    if (Array.isArray(nextConfig.on_state_content)) {
+      nextConfig.on_state_content = nextConfig.on_state_content.filter(
+        (key: string) => validKeys.has(key)
+      );
+    }
+    if (Array.isArray(nextConfig.off_state_content)) {
+      nextConfig.off_state_content = nextConfig.off_state_content.filter(
+        (key: string) => validKeys.has(key)
+      );
+    }
+
+    fireEvent(this, "config-changed", { config: nextConfig });
+  };
 
   _computeLabelCallback = (schema: { name: string }) => {
     const { name } = schema;
     switch (name) {
-      case "time_left":
-        return "Time Left Sensor (Optional)";
-      case "time_left_format":
-        return "Time Left Format (Optional)";
-      case "sensor_1":
-        return "Sensor 1 - On state (Optional)";
-      case "sensor_2":
-        return "Sensor 2 - On and Off state (Optional)";
+      case "shutdown_time":
+      case "shutdown_time_format":
+      case "auto_off":
+      case "current":
+      case "power":
+      case "on_state_content":
+      case "off_state_content":
       case "icon_sensor":
-        return "Icon Sensor (Optional)";
       case "color_thresholds":
-        return "Color Thresholds (Optional)";
-      case "cold_threshold":
-        return "Cold Threshold";
-      case "hot_threshold":
-        return "Hot Threshold";
       case "temp_resolution":
-        return "Temperature Resolution (Optional)";
+        return withOptional(this.hass, localizeField(this.hass, name));
+      case "cold_threshold":
+      case "hot_threshold":
+        return localizeField(this.hass, name);
       case "color": {
         const localized = this.hass.localize(
           "ui.panel.lovelace.editor.card.tile.color"
@@ -234,6 +293,11 @@ export class SwitcherBoilerCardEditor extends LitElement {
         );
         return localized ? `${localized} (${optional})` : "Color (Optional)";
       }
+      case "entity":
+        return (
+          this.hass.localize("ui.panel.lovelace.editor.card.generic.entity") ||
+          "Entity"
+        );
       default:
         return `${this.hass.localize(
           `ui.panel.lovelace.editor.card.generic.${name}`

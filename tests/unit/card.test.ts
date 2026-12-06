@@ -3,11 +3,12 @@ import { SwitcherBoilerCard } from "../../src/card";
 import {
   createMockConfig,
   createMockHass,
+  DEFAULT_AUTO_OFF_ENTITY,
   DEFAULT_CURRENT_ENTITY,
   DEFAULT_ENTITY_ID,
   DEFAULT_POWER_ENTITY,
+  DEFAULT_SHUTDOWN_TIME_ENTITY,
   DEFAULT_TEMP_ENTITY,
-  DEFAULT_TIME_LEFT_ENTITY,
   makeEntity,
   registerStubHaElements,
 } from "../mocks/switcher-mock";
@@ -90,7 +91,13 @@ describe("SwitcherBoilerCard", () => {
       expect(SwitcherBoilerCard.getStubConfig()).toMatchObject({
         type: "custom:switcher-boiler-card",
         name: "Boiler",
-        time_left_format: "short",
+        shutdown_time: "",
+        shutdown_time_format: "short",
+        auto_off: "",
+        current: "",
+        power: "",
+        on_state_content: [],
+        off_state_content: [],
         cold_threshold: 20,
         hot_threshold: 50,
         temp_resolution: 1,
@@ -121,32 +128,46 @@ describe("SwitcherBoilerCard", () => {
       expect(warning!.textContent).toContain("Entity not found: switch.missing_boiler");
     });
 
-    it("renders OFF state with optional sensor_2", async () => {
+    it("renders OFF state with Off fallback when off_state_content is empty", async () => {
       const card = await mountCard({
-        sensor_1: DEFAULT_POWER_ENTITY,
-        sensor_2: DEFAULT_CURRENT_ENTITY,
+        power: DEFAULT_POWER_ENTITY,
+        current: DEFAULT_CURRENT_ENTITY,
       });
 
       const haCard = card.shadowRoot!.querySelector("ha-card")!;
       expect(haCard.classList.contains("active")).toBe(false);
       expect(card.shadowRoot!.querySelector("#name")!.textContent).toBe("Boiler");
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe("Off");
+    });
+
+    it("renders OFF state with ordered off_state_content items (auto_off, current, temperature)", async () => {
+      const card = await mountCard({
+        auto_off: DEFAULT_AUTO_OFF_ENTITY,
+        current: DEFAULT_CURRENT_ENTITY,
+        power: DEFAULT_POWER_ENTITY,
+        icon_sensor: DEFAULT_TEMP_ENTITY,
+        off_state_content: ["auto_off", "temperature", "current"],
+      });
+
       expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe(
-        "Off • 0A"
+        "300 min • 42.5°C • 0A"
       );
     });
 
-    it("renders ON state with time_left, sensor_1, and sensor_2", async () => {
+    it("renders ON state with ordered on_state_content items", async () => {
       const card = await mountCard(
         {
-          time_left: DEFAULT_TIME_LEFT_ENTITY,
-          sensor_1: DEFAULT_POWER_ENTITY,
-          sensor_2: DEFAULT_CURRENT_ENTITY,
+          shutdown_time: DEFAULT_SHUTDOWN_TIME_ENTITY,
+          power: DEFAULT_POWER_ENTITY,
+          current: DEFAULT_CURRENT_ENTITY,
+          auto_off: DEFAULT_AUTO_OFF_ENTITY,
+          on_state_content: ["shutdown_time", "power", "current"],
         },
         {
           states: {
             [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on"),
-            [DEFAULT_TIME_LEFT_ENTITY]: makeEntity(
-              DEFAULT_TIME_LEFT_ENTITY,
+            [DEFAULT_SHUTDOWN_TIME_ENTITY]: makeEntity(
+              DEFAULT_SHUTDOWN_TIME_ENTITY,
               "00:14:30"
             ),
             [DEFAULT_POWER_ENTITY]: makeEntity(DEFAULT_POWER_ENTITY, "2500", {
@@ -166,21 +187,43 @@ describe("SwitcherBoilerCard", () => {
       );
     });
 
-    it("falls back to localized On when ON with no sensors configured", async () => {
+    it("falls back to localized On when ON with empty on_state_content or unavailable sensors", async () => {
       const card = await mountCard(
-        {},
+        {
+          power: DEFAULT_POWER_ENTITY,
+          on_state_content: ["power"],
+        },
         {
           states: {
             [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on"),
+            [DEFAULT_POWER_ENTITY]: makeEntity(DEFAULT_POWER_ENTITY, "unavailable"),
           },
         }
       );
 
       expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe("On");
+
+      card.setConfig(createMockConfig({ power: DEFAULT_POWER_ENTITY }));
+      await card.updateComplete;
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe("On");
+    });
+
+    it("formats auto_off in localized minutes unit", async () => {
+      const card = await mountCard(
+        {
+          auto_off: DEFAULT_AUTO_OFF_ENTITY,
+          off_state_content: ["auto_off"],
+        },
+        { language: "he" }
+      );
+
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toContain(
+        "300"
+      );
     });
   });
 
-  describe("timestamp time_left formatting and live countdown", () => {
+  describe("timestamp shutdown_time formatting and live countdown", () => {
     it("formats short and hh:mm:ss timestamps accurately and ticks every second", async () => {
       vi.useFakeTimers();
       const baseNow = new Date("2026-01-01T12:00:00.000Z").getTime();
@@ -189,14 +232,15 @@ describe("SwitcherBoilerCard", () => {
       const targetIso = new Date(baseNow + 3905 * 1000).toISOString(); // 1h 5m 5s
       const card = await mountCard(
         {
-          time_left: DEFAULT_TIME_LEFT_ENTITY,
-          time_left_format: "short",
+          shutdown_time: DEFAULT_SHUTDOWN_TIME_ENTITY,
+          shutdown_time_format: "short",
+          on_state_content: ["shutdown_time"],
         },
         {
           states: {
             [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on"),
-            [DEFAULT_TIME_LEFT_ENTITY]: makeEntity(
-              DEFAULT_TIME_LEFT_ENTITY,
+            [DEFAULT_SHUTDOWN_TIME_ENTITY]: makeEntity(
+              DEFAULT_SHUTDOWN_TIME_ENTITY,
               targetIso,
               { device_class: "timestamp" }
             ),
@@ -209,8 +253,9 @@ describe("SwitcherBoilerCard", () => {
       // Switch to hh:mm:ss format
       card.setConfig(
         createMockConfig({
-          time_left: DEFAULT_TIME_LEFT_ENTITY,
-          time_left_format: "hh:mm:ss",
+          shutdown_time: DEFAULT_SHUTDOWN_TIME_ENTITY,
+          shutdown_time_format: "hh:mm:ss",
+          on_state_content: ["shutdown_time"],
         })
       );
       await card.updateComplete;
@@ -236,12 +281,16 @@ describe("SwitcherBoilerCard", () => {
       vi.setSystemTime(baseNow);
 
       const card = await mountCard(
-        { time_left: DEFAULT_TIME_LEFT_ENTITY, time_left_format: "short" },
+        {
+          shutdown_time: DEFAULT_SHUTDOWN_TIME_ENTITY,
+          shutdown_time_format: "short",
+          on_state_content: ["shutdown_time"],
+        },
         {
           states: {
             [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on"),
-            [DEFAULT_TIME_LEFT_ENTITY]: makeEntity(
-              DEFAULT_TIME_LEFT_ENTITY,
+            [DEFAULT_SHUTDOWN_TIME_ENTITY]: makeEntity(
+              DEFAULT_SHUTDOWN_TIME_ENTITY,
               new Date(baseNow + 45 * 1000).toISOString(),
               { device_class: "timestamp" }
             ),
@@ -257,8 +306,8 @@ describe("SwitcherBoilerCard", () => {
       card.hass = createMockHass({
         states: {
           [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on"),
-          [DEFAULT_TIME_LEFT_ENTITY]: makeEntity(
-            DEFAULT_TIME_LEFT_ENTITY,
+          [DEFAULT_SHUTDOWN_TIME_ENTITY]: makeEntity(
+            DEFAULT_SHUTDOWN_TIME_ENTITY,
             "unknown",
             { device_class: "timestamp" }
           ),
