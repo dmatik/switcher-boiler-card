@@ -1021,5 +1021,42 @@ describe("SwitcherBoilerCard", () => {
       expect(bdis).toEqual(["10.87A", "30 דק׳", "2500W"]);
       expect(stateEl.textContent).toBe("10.87A • 30 דק׳ • 2500W");
     });
+
+    it("strips trailing decimal zeros from current sensor reading (11.20 -> 11.2A, 11.00 -> 11A)", async () => {
+      const card = await mountCard(
+        {
+          current: DEFAULT_CURRENT_ENTITY,
+          on_state_content: ["current"],
+        },
+        {
+          states: {
+            [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on"),
+            [DEFAULT_CURRENT_ENTITY]: makeEntity(
+              DEFAULT_CURRENT_ENTITY,
+              "11.20",
+              { unit_of_measurement: "A" }
+            ),
+          },
+        }
+      );
+      expect(
+        card.shadowRoot!.querySelector("#state")?.textContent?.trim()
+      ).toBe("11.2A");
+
+      card.hass = createMockHass({
+        states: {
+          [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on"),
+          [DEFAULT_CURRENT_ENTITY]: makeEntity(
+            DEFAULT_CURRENT_ENTITY,
+            "11.00",
+            { unit_of_measurement: "A" }
+          ),
+        },
+      });
+      await card.updateComplete;
+      expect(
+        card.shadowRoot!.querySelector("#state")?.textContent?.trim()
+      ).toBe("11A");
+    });
   });
 });

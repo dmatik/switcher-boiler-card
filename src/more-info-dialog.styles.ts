@@ -53,6 +53,8 @@ export default css`
     font: inherit;
     color: inherit;
     cursor: pointer;
+    direction: ltr;
+    unicode-bidi: isolate;
     border-radius: var(--ha-border-radius-sm, 4px);
     transition: opacity 150ms ease-in-out;
   }

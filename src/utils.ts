@@ -102,6 +102,13 @@ export function formatAutoOff(
   return formatUnit(numericValue, "minute", hass);
 }
 
+export function trimTrailingDecimalZeros(value: string): string {
+  return value.replace(
+    /([.,]\d*?[1-9])0+(?=\s|$|[^\d])|([.,])0+(?=\s|$|[^\d])/g,
+    "$1"
+  );
+}
+
 export function formatSensorReading(
   hass: HomeAssistant,
   entityId?: string
@@ -116,7 +123,11 @@ export function formatSensorReading(
     return null;
   }
   const unit = stateObj.attributes?.unit_of_measurement ?? "";
-  return `${stateObj.state}${unit}`;
+  const formattedState =
+    stateObj.state.trim() !== "" && Number.isFinite(Number(stateObj.state))
+      ? String(Number(stateObj.state))
+      : stateObj.state;
+  return `${formattedState}${unit}`;
 }
 
 export function computeTileColor(

@@ -349,4 +349,29 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     expect(buttons[1].label).toBe("הפעל ל-15 דק׳");
     expect(buttons[2].label).toBe("טיימר: 15 דק׳");
   });
+
+  it("strips trailing decimal zeros from current sensor value in the popup", async () => {
+    const dialog = await mountDialog(
+      { current: DEFAULT_CURRENT_ENTITY },
+      {
+        states: {
+          [DEFAULT_CURRENT_ENTITY]: makeEntity(
+            DEFAULT_CURRENT_ENTITY,
+            "11.20",
+            { unit_of_measurement: "A" }
+          ),
+        },
+      }
+    );
+    dialog.hass = {
+      ...dialog.hass,
+      formatEntityState: (stateObj) =>
+        `${stateObj.state} ${stateObj.attributes?.unit_of_measurement ?? ""}`.trim(),
+    };
+    await dialog.updateComplete;
+
+    expect(
+      dialog.shadowRoot!.querySelector(".sensor-row .sensor-value")?.textContent
+    ).toBe("11.2 A");
+  });
 });
