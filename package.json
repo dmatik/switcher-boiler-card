@@ -1,6 +1,7 @@
 {
   "name": "switcher-boiler-card",
   "version": "2.0.1",
+  "type": "module",
   "description": "Custom Switcher Boiler Switch card for Home Assistant.",
   "license": "MIT",
   "author": {
