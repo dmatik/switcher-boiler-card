@@ -1,19 +1,24 @@
-import { html, LitElement, nothing, TemplateResult } from "lit";
+import { html, LitElement, nothing, PropertyValues, TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import styles from "./card.styles";
+import type { HassEntity } from "home-assistant-js-websocket";
 import type { HomeAssistant, LovelaceCardConfig } from "./types";
 import {
   areTileElementsLoaded,
   ensureTileElementsLoaded,
 } from "./ha-tile-loader";
+import { localizeField, localizeTimerAction } from "./localize";
 import {
   computeTileColor,
   formatAutoOff,
   formatSensorReading,
   formatShutdownTime,
+  formatUnit,
   getNextTimerValue,
+  getNormalizedTimerValues,
+  isValidTimerMinutes,
 } from "./utils";
 
 export class SwitcherBoilerCard extends LitElement {
@@ -28,6 +33,8 @@ export class SwitcherBoilerCard extends LitElement {
   private _tickInterval?: number;
 
   private _cleanupMoreInfoWatcher?: () => void;
+
+  private _pendingServices = new Set<string>();
 
   @property({ attribute: false }) hass!: HomeAssistant;
   @property({ attribute: false }) config!: LovelaceCardConfig;
@@ -56,6 +63,12 @@ export class SwitcherBoilerCard extends LitElement {
     this._cleanupMoreInfoWatcher?.();
   }
 
+  protected willUpdate(changedProperties: PropertyValues): void {
+    if (changedProperties.has("hass") && this._isTimestampShutdownTime()) {
+      this._now = Date.now();
+    }
+  }
+
   protected updated(): void {
     this._syncTickTimer();
   }
@@ -77,6 +90,7 @@ export class SwitcherBoilerCard extends LitElement {
 
   private _startTickTimer(): void {
     if (this._tickInterval !== undefined) return;
+    this._now = Date.now();
     this._tickInterval = window.setInterval(() => {
       this._now = Date.now();
     }, 1000);
@@ -122,10 +136,33 @@ export class SwitcherBoilerCard extends LitElement {
     }
   }
 
-  private _buildDisplayState(isOn: boolean): string {
-    const items: string[] = isOn
-      ? this.config.on_state_content || []
-      : this.config.off_state_content || [];
+  private _isEntityUnavailable(entityState?: HassEntity): boolean {
+    return (
+      entityState?.state === "unavailable" || entityState?.state === "unknown"
+    );
+  }
+
+  private _buildDisplayStateParts(
+    entityState: HassEntity,
+    isOn: boolean,
+    isUnavailable: boolean
+  ): string[] {
+    if (isUnavailable) {
+      return [
+        this.hass.formatEntityState?.(entityState) ||
+          this.hass.localize(`state.default.${entityState.state}`) ||
+          entityState.state,
+      ];
+    }
+
+    const rawItems = isOn
+      ? this.config.on_state_content
+      : this.config.off_state_content;
+    const items: string[] = Array.isArray(rawItems)
+      ? rawItems
+      : typeof rawItems === "string" && rawItems
+        ? [rawItems]
+        : [];
 
     const parts = items
       .map((item) => this._formatStateContentItem(item))
@@ -141,18 +178,28 @@ export class SwitcherBoilerCard extends LitElement {
       );
     }
 
-    return parts.join(" • ");
+    return parts;
   }
 
   static getConfigElement() {
     return document.createElement("switcher-boiler-card-editor");
   }
 
-  static getStubConfig() {
+  static getStubConfig(hass?: HomeAssistant, entities?: string[]) {
+    const candidates =
+      Array.isArray(entities) && entities.length > 0
+        ? entities
+        : Object.keys(hass?.states ?? {});
+    const switchEntities = candidates.filter((id) => id.startsWith("switch."));
+    const defaultEntity =
+      switchEntities.find((id) => /switcher|boiler/i.test(id)) ??
+      switchEntities[0] ??
+      "";
+
     return {
       type: "custom:switcher-boiler-card",
       name: "Boiler",
-      entity: "",
+      entity: defaultEntity,
       icon: "",
       shutdown_time: "",
       shutdown_time_format: "short",
@@ -170,35 +217,82 @@ export class SwitcherBoilerCard extends LitElement {
     };
   }
 
+  private _parseThreshold(value: unknown, defaultValue: number): number {
+    if (value === undefined || value === null || value === "") {
+      return defaultValue;
+    }
+    if (typeof value === "boolean") {
+      throw new Error("Threshold must be a finite number");
+    }
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) {
+      throw new Error("Threshold must be a finite number");
+    }
+    return parsed;
+  }
+
   setConfig(config: LovelaceCardConfig) {
-    if (!config.entity) {
+    if (!config?.entity) {
       throw new Error("You need to define an entity");
     }
-    this.config = config;
-    this.timerValue = this.config.timer_values
-      ? this.config.timer_values[0]
-      : "15";
 
-    const coldThreshold: number = this.config.cold_threshold;
-    const hotThreshold: number = this.config.hot_threshold;
+    const coldThreshold = this._parseThreshold(config.cold_threshold, 20);
+    const hotThreshold = this._parseThreshold(config.hot_threshold, 50);
     if (hotThreshold <= coldThreshold) {
       throw new Error("Cold Threshold must be lower then Hot Threshold");
     }
 
-    // Validate temp_resolution
-    let tempResolution = this.config.temp_resolution;
+    let tempResolution = 1;
+    const rawResolution = config.temp_resolution;
     if (
-      tempResolution != undefined &&
-      tempResolution != null &&
-      tempResolution != ""
+      rawResolution !== undefined &&
+      rawResolution !== null &&
+      rawResolution !== ""
     ) {
-      tempResolution = Number(tempResolution);
-      if (isNaN(tempResolution) || ![0, 1, 2].includes(tempResolution)) {
+      if (typeof rawResolution === "boolean") {
         throw new Error(
           "Temperature Resolution must be a number and only 0, 1, or 2"
         );
       }
+      const parsedResolution = Number(rawResolution);
+      if (
+        !Number.isInteger(parsedResolution) ||
+        ![0, 1, 2].includes(parsedResolution)
+      ) {
+        throw new Error(
+          "Temperature Resolution must be a number and only 0, 1, or 2"
+        );
+      }
+      tempResolution = parsedResolution;
     }
+
+    const normalizedConfig: LovelaceCardConfig = { ...config };
+    if (
+      config.cold_threshold !== undefined &&
+      config.cold_threshold !== null &&
+      config.cold_threshold !== ""
+    ) {
+      normalizedConfig.cold_threshold = coldThreshold;
+    }
+    if (
+      config.hot_threshold !== undefined &&
+      config.hot_threshold !== null &&
+      config.hot_threshold !== ""
+    ) {
+      normalizedConfig.hot_threshold = hotThreshold;
+    }
+    if (
+      rawResolution !== undefined &&
+      rawResolution !== null &&
+      rawResolution !== ""
+    ) {
+      normalizedConfig.temp_resolution = tempResolution;
+    } else if (rawResolution === "") {
+      normalizedConfig.temp_resolution = 1;
+    }
+
+    this.config = normalizedConfig;
+    this.timerValue = getNormalizedTimerValues(normalizedConfig.timer_values)[0];
   }
 
   render() {
@@ -215,26 +309,33 @@ export class SwitcherBoilerCard extends LitElement {
     }
 
     const useColorThresholds: boolean = this.config.color_thresholds === true;
-    const coldThreshold: number = this.config.cold_threshold || 20;
-    const hotThreshold: number = this.config.hot_threshold || 50;
+    const coldThreshold: number = this.config.cold_threshold ?? 20;
+    const hotThreshold: number = this.config.hot_threshold ?? 50;
     const tempResolution: number = this.config.temp_resolution ?? 1;
 
     const friendlyName =
       entityState.attributes?.friendly_name || "Unknown Entity";
     const displayName = name || friendlyName || "Boiler";
-    const isOn = entityState.state === "on";
+    const isUnavailable = this._isEntityUnavailable(entityState);
+    const isOn = !isUnavailable && entityState.state === "on";
     const displayIcon = icon || entityState.attributes?.icon || "mdi:waves";
 
-    const iconSensorValue = parseFloat(
-      this.hass.states[this.config.icon_sensor]?.state
-    );
+    const iconSensorRawState = this.config.icon_sensor
+      ? this.hass.states[this.config.icon_sensor]?.state
+      : undefined;
+    const iconSensorValue =
+      typeof iconSensorRawState === "string" && iconSensorRawState.trim() !== ""
+        ? Number(iconSensorRawState)
+        : NaN;
     const isIconSensor = Boolean(
       this.config.icon_sensor &&
         this.hass.states[this.config.icon_sensor] &&
-        !isNaN(iconSensorValue)
+        Number.isFinite(iconSensorValue)
     );
 
-    const tileColor = computeTileColor(isOn, this.config.color);
+    const tileColor = isUnavailable
+      ? "var(--state-unavailable-color)"
+      : computeTileColor(isOn, this.config.color);
     const cardStyle = tileColor ? { "--tile-color": tileColor } : {};
     const iconStyle =
       useColorThresholds && isIconSensor
@@ -254,9 +355,22 @@ export class SwitcherBoilerCard extends LitElement {
           ? "resolution-2"
           : "resolution-1";
 
-    const displayState = this._buildDisplayState(isOn);
+    const displayStateParts = this._buildDisplayStateParts(
+      entityState,
+      isOn,
+      isUnavailable
+    );
     const fixedInfoHeight =
       this.layout === "grid" && this.config.grid_options?.rows !== "auto";
+    const iconAccessibleLabel = this.config.icon_sensor
+      ? this.hass.states[this.config.icon_sensor]?.attributes?.friendly_name ||
+        displayName
+      : displayName;
+    const timerDurationLabel = formatUnit(
+      Number(this.timerValue),
+      "minute",
+      this.hass
+    );
 
     return html`
       <ha-card
@@ -274,7 +388,7 @@ export class SwitcherBoilerCard extends LitElement {
           <ha-tile-icon
             slot="icon"
             .interactive=${true}
-            .accessibleLabel=${displayName}
+            .accessibleLabel=${iconAccessibleLabel}
             style=${styleMap(iconStyle)}
             @action=${this._handleIconAction}
           >
@@ -296,7 +410,10 @@ export class SwitcherBoilerCard extends LitElement {
 
           <ha-tile-info slot="info">
             <span slot="primary" class="primary" id="name">${displayName}</span>
-            <span slot="secondary" id="state">${displayState}</span>
+            <span slot="secondary" id="state">${displayStateParts.map(
+              (part, index) =>
+                html`${index > 0 ? " • " : nothing}<bdi>${part}</bdi>`
+            )}</span>
           </ha-tile-info>
 
           ${this._showButtons()
@@ -304,20 +421,34 @@ export class SwitcherBoilerCard extends LitElement {
                 <ha-control-button-group slot="features">
                   <ha-control-button
                     class=${classMap({ power: true, active: isOn })}
-                    .label=${isOn ? "Turn off" : "Turn on"}
+                    .label=${localizeField(
+                      this.hass,
+                      isOn ? "turn_off" : "turn_on"
+                    )}
+                    .disabled=${isUnavailable}
                     @click=${this._toggleBoiler}
                   >
                     <ha-icon icon="mdi:power"></ha-icon>
                   </ha-control-button>
                   <ha-control-button
-                    .label=${`Turn on for ${this.timerValue} min`}
+                    .label=${localizeTimerAction(
+                      this.hass,
+                      "turn_on_timer",
+                      timerDurationLabel
+                    )}
+                    .disabled=${isUnavailable}
                     @click=${this._turnOnBoilerWithTimer}
                   >
                     <ha-icon icon="mdi:timer-outline"></ha-icon>
                   </ha-control-button>
                   <ha-control-button
                     class="timer-value"
-                    .label=${`Timer: ${this.timerValue} min`}
+                    .label=${localizeTimerAction(
+                      this.hass,
+                      "timer_label",
+                      timerDurationLabel
+                    )}
+                    .disabled=${isUnavailable}
                     @click=${this._cycleTimerValue}
                   ><span class="timer-value-text">${this.timerValue}</span></ha-control-button>
                 </ha-control-button-group>
@@ -386,6 +517,7 @@ export class SwitcherBoilerCard extends LitElement {
     this._moreInfoOpen = false;
     if (!entityId) return;
     Promise.resolve().then(() => {
+      if (!this.isConnected) return;
       this._dispatchMoreInfo(entityId, view);
       if (entityId === this.config.entity && view && view !== "info") {
         this._watchNativeMoreInfoReturn("subview-back");
@@ -431,6 +563,7 @@ export class SwitcherBoilerCard extends LitElement {
     };
 
     const onCaptureClick = (ev: Event) => {
+      if (cancelled || !this.isConnected) return;
       const path = ev.composedPath();
       const isBackButton = path.some(
         (node) =>
@@ -449,12 +582,16 @@ export class SwitcherBoilerCard extends LitElement {
       if (dialog?.closeDialog) {
         dialog.closeDialog();
       } else {
-        this._dispatchMoreInfo("");
+        this._dispatchMoreInfo(null);
       }
       this._moreInfoOpen = true;
     };
 
     const onDialogClosed = () => {
+      if (cancelled || !this.isConnected) {
+        cleanup();
+        return;
+      }
       cleanup();
       if (mode === "sensor-close") {
         this._moreInfoOpen = true;
@@ -462,7 +599,10 @@ export class SwitcherBoilerCard extends LitElement {
     };
 
     const attachIfReady = (attemptsLeft: number) => {
-      if (cancelled) return;
+      if (cancelled || !this.isConnected) {
+        cleanup();
+        return;
+      }
       const dialog = this._findNativeMoreInfoDialog();
       if (dialog?.shadowRoot) {
         observedEl = dialog;
@@ -492,11 +632,32 @@ export class SwitcherBoilerCard extends LitElement {
     );
   }
 
+  private _callBoilerService(
+    domain: string,
+    service: string,
+    serviceData: Record<string, unknown>
+  ): void {
+    const key = `${domain}.${service}`;
+    if (this._pendingServices.has(key)) return;
+    const result = this.hass.callService(domain, service, serviceData) as unknown;
+    if (result && typeof (result as Promise<unknown>).then === "function") {
+      this._pendingServices.add(key);
+      const clear = () => {
+        this._pendingServices.delete(key);
+      };
+      (result as Promise<unknown>).then(clear, clear);
+    }
+  }
+
   private _toggleBoiler(event: MouseEvent): void {
     event.stopPropagation();
     event.preventDefault();
 
-    this.hass.callService("homeassistant", "toggle", {
+    if (this._isEntityUnavailable(this.hass?.states?.[this.config.entity])) {
+      return;
+    }
+
+    this._callBoilerService("homeassistant", "toggle", {
       entity_id: this.config.entity,
     });
   }
@@ -505,7 +666,14 @@ export class SwitcherBoilerCard extends LitElement {
     event.stopPropagation();
     event.preventDefault();
 
-    this.hass.callService("switcher_kis", "turn_on_with_timer", {
+    if (
+      this._isEntityUnavailable(this.hass?.states?.[this.config.entity]) ||
+      !isValidTimerMinutes(this.timerValue)
+    ) {
+      return;
+    }
+
+    this._callBoilerService("switcher_kis", "turn_on_with_timer", {
       entity_id: this.config.entity,
       timer_minutes: this.timerValue,
     });
@@ -528,8 +696,8 @@ export class SwitcherBoilerCard extends LitElement {
     this._dispatchMoreInfo(entityId);
   }
 
-  private _dispatchMoreInfo(entityId: string, view?: string): void {
-    if (!entityId) return;
+  private _dispatchMoreInfo(entityId: string | null, view?: string): void {
+    if (entityId === "") return;
 
     const detail = view ? { entityId, view } : { entityId };
     const moreInfoEvent = new CustomEvent("hass-more-info", {

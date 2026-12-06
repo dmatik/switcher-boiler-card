@@ -23,7 +23,11 @@ export type LocalizeKey =
   | "settings"
   | "related"
   | "info"
-  | "menu";
+  | "menu"
+  | "turn_on"
+  | "turn_off"
+  | "turn_on_timer"
+  | "timer_label";
 
 const FALLBACKS: Record<string, Record<LocalizeKey, string>> = {
   en: {
@@ -50,6 +54,10 @@ const FALLBACKS: Record<string, Record<LocalizeKey, string>> = {
     related: "Related",
     info: "Info",
     menu: "Menu",
+    turn_on: "Turn on",
+    turn_off: "Turn off",
+    turn_on_timer: "Turn on for {duration}",
+    timer_label: "Timer: {duration}",
   },
   he: {
     shutdown_time: "זמן כיבוי",
@@ -75,6 +83,10 @@ const FALLBACKS: Record<string, Record<LocalizeKey, string>> = {
     related: "קשורים",
     info: "מידע",
     menu: "תפריט",
+    turn_on: "הפעל",
+    turn_off: "כבה",
+    turn_on_timer: "הפעל ל-{duration}",
+    timer_label: "טיימר: {duration}",
   },
 };
 
@@ -103,6 +115,9 @@ export function localizeField(
 ): string {
   switch (key) {
     case "shutdown_time":
+      if (getLanguage(hass) === "he") {
+        return getFallback("shutdown_time", hass);
+      }
       return (
         haLocalize(
           hass,
@@ -110,6 +125,9 @@ export function localizeField(
         ) || getFallback("shutdown_time", hass)
       );
     case "auto_off":
+      if (getLanguage(hass) === "he") {
+        return getFallback("auto_off", hass);
+      }
       return (
         haLocalize(
           hass,
@@ -202,6 +220,16 @@ export function localizeField(
         haLocalize(hass, "ui.common.menu") ||
         getFallback("menu", hass)
       );
+    case "turn_on":
+      return (
+        haLocalize(hass, "ui.card.common.turn_on") ||
+        getFallback("turn_on", hass)
+      );
+    case "turn_off":
+      return (
+        haLocalize(hass, "ui.card.common.turn_off") ||
+        getFallback("turn_off", hass)
+      );
     case "content":
       return (
         haLocalize(hass, "ui.panel.lovelace.editor.card.tile.content") ||
@@ -217,8 +245,18 @@ export function localizeField(
     case "temp_resolution":
     case "timer_values":
     case "show_buttons":
+    case "turn_on_timer":
+    case "timer_label":
       return getFallback(key, hass);
   }
+}
+
+export function localizeTimerAction(
+  hass: HomeAssistant | undefined,
+  key: "turn_on_timer" | "timer_label",
+  duration: string
+): string {
+  return getFallback(key, hass).replace("{duration}", duration);
 }
 
 /**

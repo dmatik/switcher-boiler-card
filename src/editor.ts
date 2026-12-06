@@ -1,5 +1,5 @@
 import { html, LitElement } from "lit";
-import { state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
 import styles from "./editor.styles";
 import { localizeField, type LocalizeKey, withOptional } from "./localize";
 import type { HomeAssistant, LovelaceCardConfig } from "./types";
@@ -35,7 +35,7 @@ const fireEvent = (
 export class SwitcherBoilerCardEditor extends LitElement {
   @state() _config: LovelaceCardConfig = {} as LovelaceCardConfig;
 
-  private hass!: HomeAssistant;
+  @property({ attribute: false }) public hass!: HomeAssistant;
 
   static styles = styles;
 
@@ -45,11 +45,20 @@ export class SwitcherBoilerCardEditor extends LitElement {
       // The card renders `short` when the key is absent, so show that in the UI.
       shutdown_time_format: config.shutdown_time_format ?? "short",
       show_buttons: config.show_buttons ?? true,
+      cold_threshold: config.cold_threshold ?? 20,
+      hot_threshold: config.hot_threshold ?? 50,
+      temp_resolution: config.temp_resolution ?? 1,
       timer_values: [
         ...new Set(
-          (config.timer_values || ["15", "30", "45", "60"])
+          (Array.isArray(config.timer_values)
+            ? config.timer_values
+            : ["15", "30", "45", "60"]
+          )
             .map(Number) // Convert all values to numbers
-            .filter((value: number) => value >= 1 && value <= 150) // Keep only values in the range of 1 and 150
+            .filter(
+              (value: number) =>
+                Number.isInteger(value) && value >= 1 && value <= 150
+            ) // Keep only integers in the range of 1 and 150
             .sort((a: number, b: number) => a - b) // Sort numerically
             .map(String) // Convert back to strings
         ),
@@ -252,10 +261,14 @@ export class SwitcherBoilerCardEditor extends LitElement {
     const selectedValues = this._config.timer_values || [];
 
     return html`
-      <div class="timer-values-label">
+      <div class="timer-values-label" id="timer-values-label">
         ${withOptional(this.hass, localizeField(this.hass, "timer_values"))}
       </div>
-      <div class="timer-values">
+      <div
+        class="timer-values"
+        role="group"
+        aria-labelledby="timer-values-label"
+      >
         ${timerValues.map(
           (option) => html`
             <label>
@@ -333,22 +346,19 @@ export class SwitcherBoilerCardEditor extends LitElement {
         const localized = this.hass.localize(
           "ui.panel.lovelace.editor.card.tile.color"
         );
-        const optional = this.hass.localize(
-          "ui.panel.lovelace.editor.card.config.optional"
-        );
-        return localized ? `${localized} (${optional})` : "Color (Optional)";
+        return withOptional(this.hass, localized || "Color");
       }
       case "entity":
         return (
           this.hass.localize("ui.panel.lovelace.editor.card.generic.entity") ||
           "Entity"
         );
-      default:
-        return `${this.hass.localize(
+      default: {
+        const localized = this.hass.localize(
           `ui.panel.lovelace.editor.card.generic.${name}`
-        )} (${this.hass.localize(
-          "ui.panel.lovelace.editor.card.config.optional"
-        )})`;
+        );
+        return withOptional(this.hass, localized || name);
+      }
     }
   };
 }

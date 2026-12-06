@@ -360,4 +360,59 @@ describe("SwitcherBoilerCardEditor", () => {
       ).header
     ).toBe("תוכן");
   });
+
+  it("re-renders when hass is assigned after setConfig", async () => {
+    const editor = document.createElement(
+      "switcher-boiler-card-editor"
+    ) as SwitcherBoilerCardEditor;
+    editor.setConfig(createMockConfig());
+    document.body.appendChild(editor);
+    await editor.updateComplete;
+
+    expect(editor.shadowRoot!.querySelector(".card-config")).toBeNull();
+
+    editor.hass = createMockHass();
+    await editor.updateComplete;
+
+    expect(editor.shadowRoot!.querySelector(".card-config")).not.toBeNull();
+  });
+
+  it("handles non-array and non-integer timer_values safely in setConfig", () => {
+    const editor = new SwitcherBoilerCardEditor();
+    editor.setConfig({
+      type: "custom:switcher-boiler-card",
+      entity: "switch.switcher_boiler",
+      timer_values: "30" as unknown as string[],
+    });
+    expect(editor._config.timer_values).toEqual(["15", "30", "45", "60"]);
+
+    editor.setConfig({
+      type: "custom:switcher-boiler-card",
+      entity: "switch.switcher_boiler",
+      timer_values: ["15.7", "30"],
+    });
+    expect(editor._config.timer_values).toEqual(["30"]);
+    expect(editor._config.cold_threshold).toBe(20);
+    expect(editor._config.hot_threshold).toBe(50);
+    expect(editor._config.temp_resolution).toBe(1);
+  });
+
+  it("groups timer checkboxes with role=group and uses withOptional consistently", async () => {
+    const editor = await mountEditor();
+    const timerGroup = editor.shadowRoot!.querySelector(".timer-values");
+    expect(timerGroup?.getAttribute("role")).toBe("group");
+    expect(timerGroup?.getAttribute("aria-labelledby")).toBe(
+      "timer-values-label"
+    );
+
+    (editor as unknown as { hass: unknown }).hass = createMockHass({
+      localize: () => "",
+    });
+    expect(editor._computeLabelCallback({ name: "color" })).toBe(
+      "Color (Optional)"
+    );
+    expect(editor._computeLabelCallback({ name: "name" })).toBe(
+      "name (Optional)"
+    );
+  });
 });

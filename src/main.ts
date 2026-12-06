@@ -13,12 +13,18 @@ console.groupCollapsed(`%c SWITCHER-BOILER-CARD %c v${version}`, "color: white; 
 console.log("Readme:", "https://github.com/dmatik/switcher-boiler-card"),
 console.groupEnd();
 
-customElements.define("switcher-boiler-card", SwitcherBoilerCard);
-customElements.define("switcher-boiler-card-editor", SwitcherBoilerCardEditor);
-customElements.define(
-  "switcher-boiler-more-info-dialog",
-  SwitcherBoilerMoreInfoDialog
-);
+if (!customElements.get("switcher-boiler-card")) {
+  customElements.define("switcher-boiler-card", SwitcherBoilerCard);
+}
+if (!customElements.get("switcher-boiler-card-editor")) {
+  customElements.define("switcher-boiler-card-editor", SwitcherBoilerCardEditor);
+}
+if (!customElements.get("switcher-boiler-more-info-dialog")) {
+  customElements.define(
+    "switcher-boiler-more-info-dialog",
+    SwitcherBoilerMoreInfoDialog
+  );
+}
 
 const cardDef = {
     type: "switcher-boiler-card",
@@ -30,4 +36,10 @@ const cardDef = {
   };
   
 window.customCards = window.customCards || [];
-window.customCards.push(cardDef);
+if (
+  !window.customCards.some(
+    (card) => (card as { type?: string }).type === cardDef.type
+  )
+) {
+  window.customCards.push(cardDef);
+}

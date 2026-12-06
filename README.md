@@ -214,6 +214,10 @@ template:
           {% endif %}
 ```
 
+## Credits
+
+- The [`home-assistant-card`](.agents/skills/home-assistant-card/SKILL.md) AI agent skill is adapted from [Denys Dovhan](https://github.com/denysdovhan)'s [home-assistant-developer](https://github.com/denysdovhan/home-assistant-developer) repository (MIT License).
+
 
 <!-- Badges -->
 [hacs-badge]: https://img.shields.io/badge/hacs-default-orange.svg?style=flat-square

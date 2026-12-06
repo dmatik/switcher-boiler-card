@@ -19,7 +19,11 @@ const server = http.createServer((req, res) => {
   const relPath = urlPath === "/" ? "tests/e2e/harness/index.html" : urlPath.replace(/^\/+/, "");
   const filePath = path.resolve(repoRoot, relPath);
 
-  if (!filePath.startsWith(repoRoot) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+  if (
+    (filePath !== repoRoot && !filePath.startsWith(repoRoot + path.sep)) ||
+    !fs.existsSync(filePath) ||
+    fs.statSync(filePath).isDirectory()
+  ) {
     res.writeHead(404, { "Content-Type": "text/plain" });
     res.end("Not Found");
     return;
