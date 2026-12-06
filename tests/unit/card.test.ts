@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { SwitcherBoilerCard } from "../../src/card";
+import { SwitcherBoilerMoreInfoDialog } from "../../src/more-info-dialog";
 import {
   createMockConfig,
   createMockHass,
@@ -18,6 +19,12 @@ describe("SwitcherBoilerCard", () => {
     registerStubHaElements();
     if (!customElements.get("switcher-boiler-card")) {
       customElements.define("switcher-boiler-card", SwitcherBoilerCard);
+    }
+    if (!customElements.get("switcher-boiler-more-info-dialog")) {
+      customElements.define(
+        "switcher-boiler-more-info-dialog",
+        SwitcherBoilerMoreInfoDialog
+      );
     }
   });
 
@@ -443,9 +450,9 @@ describe("SwitcherBoilerCard", () => {
       );
     });
 
-    it("dispatches hass-more-info on card tap and icon tap", async () => {
+    it("opens custom more-info dialog on card tap and dispatches hass-more-info on icon tap with icon_sensor", async () => {
       const card = await mountCard({ icon_sensor: DEFAULT_TEMP_ENTITY });
-      const events: Array<{ entityId: string }> = [];
+      const events: Array<{ entityId: string; view?: string }> = [];
       card.addEventListener("hass-more-info", (e: Event) => {
         events.push((e as CustomEvent).detail);
       });
@@ -454,21 +461,168 @@ describe("SwitcherBoilerCard", () => {
       container.dispatchEvent(
         new CustomEvent("action", { detail: { action: "hold" } })
       );
+      expect(
+        card.shadowRoot!.querySelector("switcher-boiler-more-info-dialog")
+      ).toBeNull();
       expect(events).toHaveLength(0);
 
+      // Card tap opens custom more-info dialog without firing hass-more-info
       container.dispatchEvent(
         new CustomEvent("action", { detail: { action: "tap" } })
       );
-      expect(events).toEqual([{ entityId: DEFAULT_ENTITY_ID }]);
+      await card.updateComplete;
+      const dialog = card.shadowRoot!.querySelector(
+        "switcher-boiler-more-info-dialog"
+      ) as SwitcherBoilerMoreInfoDialog;
+      expect(dialog).not.toBeNull();
+      expect(dialog.open).toBe(true);
+      expect(events).toHaveLength(0);
 
+      // Clicking History inside custom dialog closes it and fires native hass-more-info
+      dialog.dispatchEvent(
+        new CustomEvent("open-native-more-info", {
+          bubbles: true,
+          composed: true,
+          detail: { entityId: DEFAULT_ENTITY_ID, view: "history" },
+        })
+      );
+      await card.updateComplete;
+      expect(
+        card.shadowRoot!.querySelector("switcher-boiler-more-info-dialog")
+      ).toBeNull();
+      expect(events).toEqual([{ entityId: DEFAULT_ENTITY_ID, view: "history" }]);
+
+      // Icon tap with icon_sensor still fires native hass-more-info for icon_sensor
       const tileIcon = card.shadowRoot!.querySelector("ha-tile-icon")!;
       tileIcon.dispatchEvent(
         new CustomEvent("action", { detail: { action: "tap" } })
       );
       expect(events).toEqual([
-        { entityId: DEFAULT_ENTITY_ID },
+        { entityId: DEFAULT_ENTITY_ID, view: "history" },
         { entityId: DEFAULT_TEMP_ENTITY },
       ]);
+    });
+
+    it("returns to custom more-info dialog when back chevron is clicked in native History/Settings subview", async () => {
+      const haRootEl = document.createElement("home-assistant");
+      const haShadow = haRootEl.attachShadow({ mode: "open" });
+      const nativeMoreInfo = document.createElement("ha-more-info-dialog") as HTMLElement & {
+        closeDialog: ReturnType<typeof vi.fn>;
+      };
+      nativeMoreInfo.closeDialog = vi.fn();
+      const nativeShadow = nativeMoreInfo.attachShadow({ mode: "open" });
+      const backBtn = document.createElement("ha-icon-button-prev");
+      const nativeBackSpy = vi.fn();
+      backBtn.addEventListener("click", nativeBackSpy);
+      nativeShadow.appendChild(backBtn);
+      haShadow.appendChild(nativeMoreInfo);
+      document.body.appendChild(haRootEl);
+
+      const card = await mountCard();
+      card.shadowRoot!.querySelector("ha-tile-container")!.dispatchEvent(
+        new CustomEvent("action", { detail: { action: "tap" } })
+      );
+      await card.updateComplete;
+
+      const dialog = card.shadowRoot!.querySelector(
+        "switcher-boiler-more-info-dialog"
+      )!;
+      dialog.dispatchEvent(
+        new CustomEvent("open-native-more-info", {
+          bubbles: true,
+          composed: true,
+          detail: { entityId: DEFAULT_ENTITY_ID, view: "history" },
+        })
+      );
+      await card.updateComplete;
+      expect(
+        card.shadowRoot!.querySelector("switcher-boiler-more-info-dialog")
+      ).toBeNull();
+
+      // Click back chevron inside HA's ha-more-info-dialog
+      backBtn.click();
+      await card.updateComplete;
+
+      // Native _goBack listener was stopped, closeDialog was called, and our popup reopened
+      expect(nativeBackSpy).not.toHaveBeenCalled();
+      expect(nativeMoreInfo.closeDialog).toHaveBeenCalledTimes(1);
+      expect(
+        card.shadowRoot!.querySelector("switcher-boiler-more-info-dialog")
+      ).not.toBeNull();
+    });
+
+    it("detaches subview back watcher when native more-info dialog closes normally", async () => {
+      const nativeMoreInfo = document.createElement("ha-more-info-dialog") as HTMLElement & {
+        closeDialog: ReturnType<typeof vi.fn>;
+      };
+      nativeMoreInfo.closeDialog = vi.fn();
+      const nativeShadow = nativeMoreInfo.attachShadow({ mode: "open" });
+      const backBtn = document.createElement("ha-icon-button-prev");
+      const nativeBackSpy = vi.fn();
+      backBtn.addEventListener("click", nativeBackSpy);
+      nativeShadow.appendChild(backBtn);
+      document.body.appendChild(nativeMoreInfo);
+
+      const card = await mountCard();
+      card.shadowRoot!.querySelector("ha-tile-container")!.dispatchEvent(
+        new CustomEvent("action", { detail: { action: "tap" } })
+      );
+      await card.updateComplete;
+
+      card.shadowRoot!
+        .querySelector("switcher-boiler-more-info-dialog")!
+        .dispatchEvent(
+          new CustomEvent("open-native-more-info", {
+            bubbles: true,
+            composed: true,
+            detail: { entityId: DEFAULT_ENTITY_ID, view: "settings" },
+          })
+        );
+      await card.updateComplete;
+
+      // Dismiss native dialog normally
+      nativeMoreInfo.dispatchEvent(new CustomEvent("closed"));
+      backBtn.click();
+      await card.updateComplete;
+
+      expect(nativeBackSpy).toHaveBeenCalledTimes(1);
+      expect(
+        card.shadowRoot!.querySelector("switcher-boiler-more-info-dialog")
+      ).toBeNull();
+    });
+
+    it("reopens custom more-info dialog when closing a sensor more-info opened from the list", async () => {
+      const nativeMoreInfo = document.createElement("ha-more-info-dialog");
+      nativeMoreInfo.attachShadow({ mode: "open" });
+      document.body.appendChild(nativeMoreInfo);
+
+      const card = await mountCard({ power: DEFAULT_POWER_ENTITY });
+      card.shadowRoot!.querySelector("ha-tile-container")!.dispatchEvent(
+        new CustomEvent("action", { detail: { action: "tap" } })
+      );
+      await card.updateComplete;
+
+      card.shadowRoot!
+        .querySelector("switcher-boiler-more-info-dialog")!
+        .dispatchEvent(
+          new CustomEvent("open-native-more-info", {
+            bubbles: true,
+            composed: true,
+            detail: { entityId: DEFAULT_POWER_ENTITY },
+          })
+        );
+      await card.updateComplete;
+      expect(
+        card.shadowRoot!.querySelector("switcher-boiler-more-info-dialog")
+      ).toBeNull();
+
+      // Close sensor's native more-info dialog -> custom popup reopens
+      nativeMoreInfo.dispatchEvent(new CustomEvent("closed"));
+      await card.updateComplete;
+
+      expect(
+        card.shadowRoot!.querySelector("switcher-boiler-more-info-dialog")
+      ).not.toBeNull();
     });
   });
 });

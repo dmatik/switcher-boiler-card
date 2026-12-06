@@ -6,7 +6,12 @@ export interface HomeAssistant {
     language: string;
     [key: string]: any;
   };
+  user?: {
+    is_admin?: boolean;
+    [key: string]: any;
+  };
   localize: (key: string, ...args: any[]) => string;
+  formatEntityState?: (stateObj: any, state?: string) => string;
   callService: (
     domain: string,
     service: string,

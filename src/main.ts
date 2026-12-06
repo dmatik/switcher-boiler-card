@@ -1,5 +1,6 @@
 import { SwitcherBoilerCard } from "./card";
 import { SwitcherBoilerCardEditor } from "./editor";
+import { SwitcherBoilerMoreInfoDialog } from "./more-info-dialog";
 import { version } from "../package.json"
 
 declare global {
@@ -14,6 +15,10 @@ console.groupEnd();
 
 customElements.define("switcher-boiler-card", SwitcherBoilerCard);
 customElements.define("switcher-boiler-card-editor", SwitcherBoilerCardEditor);
+customElements.define(
+  "switcher-boiler-more-info-dialog",
+  SwitcherBoilerMoreInfoDialog
+);
 
 const cardDef = {
     type: "switcher-boiler-card",

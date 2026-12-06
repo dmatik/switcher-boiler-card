@@ -8,6 +8,13 @@ import {
   areTileElementsLoaded,
   ensureTileElementsLoaded,
 } from "./ha-tile-loader";
+import {
+  computeTileColor,
+  formatAutoOff,
+  formatSensorReading,
+  formatShutdownTime,
+  getNextTimerValue,
+} from "./utils";
 
 export class SwitcherBoilerCard extends LitElement {
   @state() timerValue: string;
@@ -16,7 +23,11 @@ export class SwitcherBoilerCard extends LitElement {
 
   @state() private _elementsLoaded: boolean = areTileElementsLoaded();
 
+  @state() private _moreInfoOpen = false;
+
   private _tickInterval?: number;
+
+  private _cleanupMoreInfoWatcher?: () => void;
 
   @property({ attribute: false }) hass!: HomeAssistant;
   @property({ attribute: false }) config!: LovelaceCardConfig;
@@ -42,6 +53,7 @@ export class SwitcherBoilerCard extends LitElement {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this._stopTickTimer();
+    this._cleanupMoreInfoWatcher?.();
   }
 
   protected updated(): void {
@@ -77,91 +89,6 @@ export class SwitcherBoilerCard extends LitElement {
     }
   }
 
-  private _shutdownTimeDisplay(): string {
-    const entityId = this.config.shutdown_time;
-    const stateObj = this.hass.states[entityId];
-    if (!stateObj) return "";
-    if (stateObj.attributes?.device_class === "timestamp") {
-      const remaining = this._remainingSeconds(stateObj.state, this._now);
-      return this.config.shutdown_time_format === "hh:mm:ss"
-        ? this._formatDigital(remaining)
-        : this._formatShort(remaining);
-    }
-    return stateObj.state;
-  }
-
-  private _remainingSeconds(state: string, now: number): number | null {
-    if (!state || state === "unknown" || state === "unavailable") {
-      return null;
-    }
-    const timestamp = Date.parse(state);
-    if (isNaN(timestamp)) {
-      return null;
-    }
-    return Math.max(0, Math.floor(timestamp / 1000 - now / 1000));
-  }
-
-  private _formatDigital(remaining: number | null): string {
-    if (remaining === null) return "00:00:00";
-    const hours = Math.floor(remaining / 3600);
-    const minutes = Math.floor((remaining % 3600) / 60);
-    const seconds = remaining % 60;
-    return [hours, minutes, seconds]
-      .map((value) => String(value).padStart(2, "0"))
-      .join(":");
-  }
-
-  // Compact representation: "1:05" over an hour, "15 min" under an hour
-  // (rounded up), "45 sec" in the final minute, "--" when expired or unknown.
-  private _formatShort(remaining: number | null): string {
-    if (remaining === null || remaining <= 0) return "--";
-    if (remaining >= 3600) {
-      const hours = Math.floor(remaining / 3600);
-      const minutes = Math.floor((remaining % 3600) / 60);
-      return `${hours}:${String(minutes).padStart(2, "0")}`;
-    }
-    if (remaining >= 60) {
-      const minutes = Math.ceil(remaining / 60);
-      return minutes >= 60 ? "1:00" : this._formatUnit(minutes, "minute");
-    }
-    return this._formatUnit(remaining, "second");
-  }
-
-  // Localized short unit ("15 min", "45 sec"), following the Home Assistant
-  // locale so the label reads correctly in any language.
-  private _formatUnit(value: number, unit: "minute" | "second"): string {
-    const language = this.hass?.locale?.language || navigator.language;
-    try {
-      // "unit" style and short unit display are newer than this repo's TS lib.
-      const options = {
-        style: "unit",
-        unit,
-        unitDisplay: "short",
-      } as unknown as Intl.NumberFormatOptions;
-      return new Intl.NumberFormat(language, options).format(value);
-    } catch {
-      return `${value} ${unit === "minute" ? "min" : "sec"}`;
-    }
-  }
-
-  private _computeTileColor(isOn: boolean): string | undefined {
-    if (!isOn) {
-      return undefined;
-    }
-
-    const configuredColor = this.config.color as string | undefined;
-    if (!configuredColor) {
-      return "var(--red-color, #f44336)";
-    }
-    if (configuredColor === "state") {
-      return "var(--state-switch-on-color, var(--state-switch-active-color, var(--state-active-color)))";
-    }
-    if (/^(#|rgb\(|hsl\(|var\()/.test(configuredColor)) {
-      return configuredColor;
-    }
-    return `var(--${configuredColor}-color)`;
-  }
-
   private _computeThresholdColor(
     value: number,
     coldThreshold: number,
@@ -176,49 +103,20 @@ export class SwitcherBoilerCard extends LitElement {
     return "var(--red-color, #f44336)";
   }
 
-  private _formatAutoOff(entityId?: string): string | null {
-    if (!entityId) return null;
-    const stateObj = this.hass?.states?.[entityId];
-    if (
-      !stateObj ||
-      stateObj.state === "unknown" ||
-      stateObj.state === "unavailable"
-    ) {
-      return null;
-    }
-    const numericValue = Number(stateObj.state);
-    if (Number.isNaN(numericValue)) return null;
-    return this._formatUnit(numericValue, "minute");
-  }
-
-  private _formatSensorReading(entityId?: string): string | null {
-    if (!entityId) return null;
-    const stateObj = this.hass?.states?.[entityId];
-    if (
-      !stateObj ||
-      stateObj.state === "unknown" ||
-      stateObj.state === "unavailable"
-    ) {
-      return null;
-    }
-    const unit = stateObj.attributes?.unit_of_measurement ?? "";
-    return `${stateObj.state}${unit}`;
-  }
-
   private _formatStateContentItem(key: string): string | null {
     switch (key) {
       case "shutdown_time":
         return this.config.shutdown_time
-          ? this._shutdownTimeDisplay() || null
+          ? formatShutdownTime(this.hass, this.config, this._now) || null
           : null;
       case "auto_off":
-        return this._formatAutoOff(this.config.auto_off);
+        return formatAutoOff(this.hass, this.config.auto_off);
       case "current":
-        return this._formatSensorReading(this.config.current);
+        return formatSensorReading(this.hass, this.config.current);
       case "power":
-        return this._formatSensorReading(this.config.power);
+        return formatSensorReading(this.hass, this.config.power);
       case "temperature":
-        return this._formatSensorReading(this.config.icon_sensor);
+        return formatSensorReading(this.hass, this.config.icon_sensor);
       default:
         return null;
     }
@@ -335,7 +233,7 @@ export class SwitcherBoilerCard extends LitElement {
         !isNaN(iconSensorValue)
     );
 
-    const tileColor = this._computeTileColor(isOn);
+    const tileColor = computeTileColor(isOn, this.config.color);
     const cardStyle = tileColor ? { "--tile-color": tileColor } : {};
     const iconStyle =
       useColorThresholds && isIconSensor
@@ -422,6 +320,20 @@ export class SwitcherBoilerCard extends LitElement {
           </ha-control-button-group>
         </ha-tile-container>
       </ha-card>
+      ${this._moreInfoOpen
+        ? html`
+            <switcher-boiler-more-info-dialog
+              .hass=${this.hass}
+              .config=${this.config}
+              .open=${this._moreInfoOpen}
+              .timerValue=${this.timerValue}
+              .now=${this._now}
+              @switcher-dialog-closed=${this._handleDialogClosed}
+              @open-native-more-info=${this._handleOpenNativeMoreInfo}
+              @timer-value-cycle=${this._handleDialogTimerCycle}
+            ></switcher-boiler-more-info-dialog>
+          `
+        : nothing}
     `;
   }
 
@@ -440,13 +352,139 @@ export class SwitcherBoilerCard extends LitElement {
 
   private _handleCardAction(event: CustomEvent<{ action?: string }>): void {
     if (event.detail?.action && event.detail.action !== "tap") return;
-    this._showMoreInfo(event, this.config.entity);
+    event.stopPropagation();
+    event.preventDefault();
+    this._moreInfoOpen = true;
   }
 
   private _handleIconAction(event: CustomEvent<{ action?: string }>): void {
     event.stopPropagation();
     if (event.detail?.action && event.detail.action !== "tap") return;
-    this._showMoreInfo(event, this.config.icon_sensor || this.config.entity);
+    if (this.config.icon_sensor) {
+      this._showMoreInfo(event, this.config.icon_sensor);
+    } else {
+      event.preventDefault();
+      this._moreInfoOpen = true;
+    }
+  }
+
+  private _handleDialogClosed(event: Event): void {
+    event.stopPropagation();
+    this._moreInfoOpen = false;
+  }
+
+  private _handleOpenNativeMoreInfo(
+    event: CustomEvent<{ entityId?: string; view?: string }>
+  ): void {
+    event.stopPropagation();
+    const { entityId, view } = event.detail || {};
+    this._moreInfoOpen = false;
+    if (!entityId) return;
+    Promise.resolve().then(() => {
+      this._dispatchMoreInfo(entityId, view);
+      if (entityId === this.config.entity && view && view !== "info") {
+        this._watchNativeMoreInfoReturn("subview-back");
+      } else if (entityId !== this.config.entity && !view) {
+        this._watchNativeMoreInfoReturn("sensor-close");
+      }
+    });
+  }
+
+  private _findNativeMoreInfoDialog(): (HTMLElement & { closeDialog?: () => void }) | null {
+    const haRoot = document.querySelector("home-assistant")?.shadowRoot;
+    return (
+      (haRoot?.querySelector("ha-more-info-dialog") as HTMLElement | null) ||
+      (document.querySelector("ha-more-info-dialog") as HTMLElement | null)
+    );
+  }
+
+  // Watches HA's native more-info dialog either to intercept the back chevron
+  // from a boiler subview ("subview-back") or to reopen our popup when a
+  // sensor's more-info dialog is closed ("sensor-close").
+  private _watchNativeMoreInfoReturn(mode: "subview-back" | "sensor-close"): void {
+    this._cleanupMoreInfoWatcher?.();
+
+    let cancelled = false;
+    let rafId: number | undefined;
+    let observedEl: (HTMLElement & { closeDialog?: () => void }) | null = null;
+
+    const cleanup = () => {
+      cancelled = true;
+      if (rafId !== undefined) {
+        cancelAnimationFrame(rafId);
+        rafId = undefined;
+      }
+      if (observedEl) {
+        observedEl.shadowRoot?.removeEventListener("click", onCaptureClick, true);
+        observedEl.removeEventListener("closed", onDialogClosed);
+        observedEl.removeEventListener("dialog-closed", onDialogClosed);
+        observedEl = null;
+      }
+      if (this._cleanupMoreInfoWatcher === cleanup) {
+        this._cleanupMoreInfoWatcher = undefined;
+      }
+    };
+
+    const onCaptureClick = (ev: Event) => {
+      const path = ev.composedPath();
+      const isBackButton = path.some(
+        (node) =>
+          node instanceof HTMLElement &&
+          (node.localName === "ha-icon-button-prev" ||
+            node.getAttribute("slot") === "headerNavigationIcon")
+      );
+      if (!isBackButton) return;
+
+      ev.stopImmediatePropagation();
+      ev.stopPropagation();
+      ev.preventDefault();
+
+      const dialog = observedEl;
+      cleanup();
+      if (dialog?.closeDialog) {
+        dialog.closeDialog();
+      } else {
+        this._dispatchMoreInfo("");
+      }
+      this._moreInfoOpen = true;
+    };
+
+    const onDialogClosed = () => {
+      cleanup();
+      if (mode === "sensor-close") {
+        this._moreInfoOpen = true;
+      }
+    };
+
+    const attachIfReady = (attemptsLeft: number) => {
+      if (cancelled) return;
+      const dialog = this._findNativeMoreInfoDialog();
+      if (dialog?.shadowRoot) {
+        observedEl = dialog;
+        if (mode === "subview-back") {
+          dialog.shadowRoot.addEventListener("click", onCaptureClick, true);
+        }
+        dialog.addEventListener("closed", onDialogClosed);
+        dialog.addEventListener("dialog-closed", onDialogClosed);
+        return;
+      }
+      if (attemptsLeft > 0) {
+        rafId = requestAnimationFrame(() => attachIfReady(attemptsLeft - 1));
+      } else {
+        cleanup();
+      }
+    };
+
+    this._cleanupMoreInfoWatcher = cleanup;
+    attachIfReady(30);
+  }
+
+  private _handleDialogTimerCycle(event: Event): void {
+    event.stopPropagation();
+    this.timerValue = getNextTimerValue(
+      this.timerValue,
+      this.config.timer_values
+    );
   }
 
   private _toggleBoiler(event: MouseEvent): void {
@@ -472,43 +510,28 @@ export class SwitcherBoilerCard extends LitElement {
     event.stopPropagation();
     event.preventDefault();
 
-    // Create a unique, sorted array, filter values, and convert back to strings
-    const timerValues: string[] = [
-      ...new Set(
-        (
-          (this.config.timer_values as string[] | number[]) || [
-            "15",
-            "30",
-            "45",
-            "60",
-          ]
-        )
-          .map(Number) // Convert all values to numbers
-          .filter((value) => value >= 1 && value <= 150) // Keep only values in the range of 1 and 150
-          .sort((a, b) => a - b) // Sort numerically
-          .map(String) // Convert back to strings
-      ),
-    ];
-    const currentIndex = timerValues.indexOf(this.timerValue);
-
-    // Fallback to the first value if currentValue is not in the array
-    this.timerValue =
-      currentIndex === -1
-        ? timerValues[0]
-        : timerValues[(currentIndex + 1) % timerValues.length];
+    this.timerValue = getNextTimerValue(
+      this.timerValue,
+      this.config.timer_values
+    );
   }
 
   private _showMoreInfo(event: Event, entityId: string): void {
     event.stopPropagation();
     event.preventDefault();
 
+    this._dispatchMoreInfo(entityId);
+  }
+
+  private _dispatchMoreInfo(entityId: string, view?: string): void {
     if (!entityId) return;
 
+    const detail = view ? { entityId, view } : { entityId };
     const moreInfoEvent = new CustomEvent("hass-more-info", {
       bubbles: true,
       cancelable: true,
       composed: true,
-      detail: { entityId },
+      detail,
     });
 
     this.dispatchEvent(moreInfoEvent);

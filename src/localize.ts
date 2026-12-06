@@ -15,7 +15,12 @@ export type LocalizeKey =
   | "cold_threshold"
   | "hot_threshold"
   | "temp_resolution"
-  | "timer_values";
+  | "timer_values"
+  | "history"
+  | "settings"
+  | "related"
+  | "info"
+  | "menu";
 
 const FALLBACKS: Record<string, Record<LocalizeKey, string>> = {
   en: {
@@ -34,6 +39,11 @@ const FALLBACKS: Record<string, Record<LocalizeKey, string>> = {
     hot_threshold: "Hot Threshold",
     temp_resolution: "Temperature Resolution",
     timer_values: "Timer Values (Minutes)",
+    history: "History",
+    settings: "Settings",
+    related: "Related",
+    info: "Info",
+    menu: "Menu",
   },
   he: {
     shutdown_time: "זמן כיבוי",
@@ -51,6 +61,11 @@ const FALLBACKS: Record<string, Record<LocalizeKey, string>> = {
     hot_threshold: "סף חום",
     temp_resolution: "רזולוציית טמפרטורה",
     timer_values: "ערכי טיימר (דקות)",
+    history: "היסטוריה",
+    settings: "הגדרות",
+    related: "קשורים",
+    info: "מידע",
+    menu: "תפריט",
   },
 };
 
@@ -93,6 +108,9 @@ export function localizeField(
         ) || getFallback("auto_off", hass)
       );
     case "current":
+      if (getLanguage(hass) === "he") {
+        return getFallback("current", hass);
+      }
       return (
         haLocalize(hass, "component.sensor.entity_component.current.name") ||
         haLocalize(
@@ -150,6 +168,31 @@ export function localizeField(
       }
       return getFallback("off_state_content", hass);
     }
+    case "history":
+      return (
+        haLocalize(hass, "ui.dialogs.more_info_control.history") ||
+        getFallback("history", hass)
+      );
+    case "settings":
+      return (
+        haLocalize(hass, "ui.dialogs.more_info_control.settings") ||
+        getFallback("settings", hass)
+      );
+    case "related":
+      return (
+        haLocalize(hass, "ui.dialogs.more_info_control.related") ||
+        getFallback("related", hass)
+      );
+    case "info":
+      return (
+        haLocalize(hass, "ui.dialogs.more_info_control.info") ||
+        getFallback("info", hass)
+      );
+    case "menu":
+      return (
+        haLocalize(hass, "ui.common.menu") ||
+        getFallback("menu", hass)
+      );
     case "shutdown_time_format":
     case "short_format_option":
     case "icon_sensor":
