@@ -46,18 +46,21 @@ describe("SwitcherBoilerCardEditor", () => {
     });
 
     expect(editor._config.shutdown_time_format).toBe("short");
+    expect(editor._config.show_buttons).toBe(true);
     expect(editor._config.timer_values).toEqual(["15", "30", "60"]);
   });
 
-  it("setConfig uses default timer values when timer_values is omitted", () => {
+  it("setConfig uses default timer values when timer_values is omitted and preserves show_buttons: false", () => {
     const editor = new SwitcherBoilerCardEditor();
     editor.setConfig({
       type: "custom:switcher-boiler-card",
       entity: "switch.switcher_boiler",
       shutdown_time_format: "hh:mm:ss",
+      show_buttons: false,
     });
 
     expect(editor._config.shutdown_time_format).toBe("hh:mm:ss");
+    expect(editor._config.show_buttons).toBe(false);
     expect(editor._config.timer_values).toEqual(["15", "30", "45", "60"]);
   });
 
@@ -86,6 +89,7 @@ describe("SwitcherBoilerCardEditor", () => {
     expect(byName("power")?.selector).toEqual({
       entity: { domain: ["sensor"], device_class: ["power"] },
     });
+    expect(byName("show_buttons")?.selector).toEqual({ boolean: {} });
 
     const baseNames = haForm.schema.map((f) => f.name);
     expect(baseNames).not.toContain("shutdown_time_format");
@@ -241,6 +245,9 @@ describe("SwitcherBoilerCardEditor", () => {
     expect(editor._computeLabelCallback({ name: "color" })).toBe(
       "Color (Optional)"
     );
+    expect(editor._computeLabelCallback({ name: "show_buttons" })).toBe(
+      "Show buttons (Optional)"
+    );
     expect(editor._computeLabelCallback({ name: "entity" })).toBe("Entity");
     expect(editor._computeLabelCallback({ name: "name" })).toBe(
       "Name (Optional)"
@@ -276,6 +283,9 @@ describe("SwitcherBoilerCardEditor", () => {
     );
     expect(editor._computeLabelCallback({ name: "temp_resolution" })).toBe(
       "רזולוציית טמפרטורה (Optional)"
+    );
+    expect(editor._computeLabelCallback({ name: "show_buttons" })).toBe(
+      "הצג כפתורים (Optional)"
     );
     await editor.updateComplete;
     editor.requestUpdate();

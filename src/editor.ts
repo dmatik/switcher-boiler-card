@@ -44,6 +44,7 @@ export class SwitcherBoilerCardEditor extends LitElement {
       ...config,
       // The card renders `short` when the key is absent, so show that in the UI.
       shutdown_time_format: config.shutdown_time_format ?? "short",
+      show_buttons: config.show_buttons ?? true,
       timer_values: [
         ...new Set(
           (config.timer_values || ["15", "30", "45", "60"])
@@ -88,6 +89,7 @@ export class SwitcherBoilerCardEditor extends LitElement {
           },
         },
       },
+      { name: "show_buttons", selector: { boolean: {} } },
       {
         name: "shutdown_time",
         selector: { entity: { domain: ["sensor"], device_class: ["timestamp"] } },
@@ -280,6 +282,7 @@ export class SwitcherBoilerCardEditor extends LitElement {
       case "icon_sensor":
       case "color_thresholds":
       case "temp_resolution":
+      case "show_buttons":
         return withOptional(this.hass, localizeField(this.hass, name));
       case "cold_threshold":
       case "hot_threshold":

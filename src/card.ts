@@ -166,6 +166,7 @@ export class SwitcherBoilerCard extends LitElement {
       cold_threshold: 20,
       hot_threshold: 50,
       temp_resolution: 1,
+      show_buttons: true,
     };
   }
 
@@ -298,26 +299,30 @@ export class SwitcherBoilerCard extends LitElement {
             <span slot="secondary" id="state">${displayState}</span>
           </ha-tile-info>
 
-          <ha-control-button-group slot="features">
-            <ha-control-button
-              class=${classMap({ power: true, active: isOn })}
-              .label=${isOn ? "Turn off" : "Turn on"}
-              @click=${this._toggleBoiler}
-            >
-              <ha-icon icon="mdi:power"></ha-icon>
-            </ha-control-button>
-            <ha-control-button
-              .label=${`Turn on for ${this.timerValue} min`}
-              @click=${this._turnOnBoilerWithTimer}
-            >
-              <ha-icon icon="mdi:timer-outline"></ha-icon>
-            </ha-control-button>
-            <ha-control-button
-              class="timer-value"
-              .label=${`Timer: ${this.timerValue} min`}
-              @click=${this._cycleTimerValue}
-            ><span class="timer-value-text">${this.timerValue}</span></ha-control-button>
-          </ha-control-button-group>
+          ${this._showButtons()
+            ? html`
+                <ha-control-button-group slot="features">
+                  <ha-control-button
+                    class=${classMap({ power: true, active: isOn })}
+                    .label=${isOn ? "Turn off" : "Turn on"}
+                    @click=${this._toggleBoiler}
+                  >
+                    <ha-icon icon="mdi:power"></ha-icon>
+                  </ha-control-button>
+                  <ha-control-button
+                    .label=${`Turn on for ${this.timerValue} min`}
+                    @click=${this._turnOnBoilerWithTimer}
+                  >
+                    <ha-icon icon="mdi:timer-outline"></ha-icon>
+                  </ha-control-button>
+                  <ha-control-button
+                    class="timer-value"
+                    .label=${`Timer: ${this.timerValue} min`}
+                    @click=${this._cycleTimerValue}
+                  ><span class="timer-value-text">${this.timerValue}</span></ha-control-button>
+                </ha-control-button-group>
+              `
+            : nothing}
         </ha-tile-container>
       </ha-card>
       ${this._moreInfoOpen
@@ -537,16 +542,21 @@ export class SwitcherBoilerCard extends LitElement {
     this.dispatchEvent(moreInfoEvent);
   }
 
+  private _showButtons(): boolean {
+    return this.config?.show_buttons !== false;
+  }
+
   getCardSize() {
-    return 2;
+    return this._showButtons() ? 2 : 1;
   }
 
   getGridOptions() {
+    const rows = this._showButtons() ? 2 : 1;
     return {
       columns: 6,
-      rows: 2,
+      rows,
       min_columns: 6,
-      min_rows: 2,
+      min_rows: rows,
     };
   }
 }
