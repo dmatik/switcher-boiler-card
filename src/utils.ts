@@ -77,6 +77,9 @@ export function formatShutdownTime(
       ? formatDigital(remaining)
       : formatShort(remaining, hass);
   }
+  if (stateObj.state === "unknown" || stateObj.state === "unavailable") {
+    return "";
+  }
   return stateObj.state;
 }
 
@@ -89,12 +92,13 @@ export function formatAutoOff(
   if (
     !stateObj ||
     stateObj.state === "unknown" ||
-    stateObj.state === "unavailable"
+    stateObj.state === "unavailable" ||
+    stateObj.state.trim() === ""
   ) {
     return null;
   }
   const numericValue = Number(stateObj.state);
-  if (Number.isNaN(numericValue)) return null;
+  if (!Number.isFinite(numericValue)) return null;
   return formatUnit(numericValue, "minute", hass);
 }
 
@@ -129,24 +133,43 @@ export function computeTileColor(
   if (configuredColor === "state") {
     return "var(--state-switch-on-color, var(--state-switch-active-color, var(--state-active-color)))";
   }
-  if (/^(#|rgb\(|hsl\(|var\()/.test(configuredColor)) {
+  if (/^[a-z0-9-]+$/i.test(configuredColor)) {
+    return `var(--${configuredColor}-color)`;
+  }
+  if (
+    /^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(
+      configuredColor
+    ) ||
+    /^(rgb|hsl)a?\(\s*[0-9.%\s,/-]+\)$/i.test(configuredColor) ||
+    /^var\(\s*--[a-z0-9-]+\s*\)$/i.test(configuredColor)
+  ) {
     return configuredColor;
   }
-  return `var(--${configuredColor}-color)`;
+  return "var(--red-color, #f44336)";
+}
+
+export function isValidTimerMinutes(value: unknown): boolean {
+  if (typeof value === "boolean") return false;
+  const str = String(value ?? "").trim();
+  if (!str) return false;
+  const num = Number(str);
+  return Number.isInteger(num) && num >= 1 && num <= 150;
 }
 
 export function getNormalizedTimerValues(
   timerValues?: Array<string | number>
 ): string[] {
-  return [
+  const source = Array.isArray(timerValues) ? timerValues : DEFAULT_TIMER_VALUES;
+  const normalized = [
     ...new Set(
-      (timerValues || DEFAULT_TIMER_VALUES)
+      source
         .map(Number)
-        .filter((value) => value >= 1 && value <= 150)
+        .filter((value) => Number.isInteger(value) && value >= 1 && value <= 150)
         .sort((a, b) => a - b)
         .map(String)
     ),
   ];
+  return normalized.length > 0 ? normalized : [...DEFAULT_TIMER_VALUES];
 }
 
 export function getNextTimerValue(

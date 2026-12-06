@@ -1,0 +1,42 @@
+# Project Guidelines — Switcher Boiler Card
+
+## Overview
+
+Custom Home Assistant Lovelace card (`switcher-boiler-card`) for Switcher Boiler devices, distributed via HACS (`hacs.json` -> `dist/switcher-boiler-card.js`).
+
+Use the `.agents/skills/home-assistant-card/SKILL.md` skill when creating, modifying, reviewing, or debugging the card, its visual editor, or its HACS/Lovelace integration.
+
+## Tech Stack & Build
+
+- **Framework**: TypeScript + **Lit 3** (`lit`), bundled as an ES module with **Rollup** (`rollup.config.mjs`, entrypoint `src/main.ts`, output `dist/switcher-boiler-card.js`).
+- **TypeScript**: Configured in `tsconfig.json` (`experimentalDecorators: true`, `useDefineForClassFields: false`, `strict: true`, `noEmit: true`).
+- **Build command**: `npm run build` (dev watch + serve on port 4000 via `npm run watch`).
+
+## Architecture & Conventions
+
+- **Custom Elements** (`src/main.ts`):
+  - `switcher-boiler-card` (`SwitcherBoilerCard` in `src/card.ts`)
+  - `switcher-boiler-card-editor` (`SwitcherBoilerCardEditor` in `src/editor.ts`)
+  - `switcher-boiler-more-info-dialog` (`SwitcherBoilerMoreInfoDialog` in `src/more-info-dialog.ts`)
+  - Registered on `window.customCards` with `preview: true` and `configurable: true`.
+- **Lazy-Loaded HA Tile Elements** (`src/ha-tile-loader.ts`):
+  - Home Assistant lazy-loads `<ha-tile-container>`, `<ha-tile-icon>`, `<ha-tile-info>`, `<ha-control-button-group>`, and `<ha-control-button>` per view.
+  - Preserve `ensureTileElementsLoaded()` (which calls `window.loadCardHelpers()` and `customElements.whenDefined` with a timeout guard) so the card renders reliably even on views without core Tile cards.
+- **Visual Editor** (`src/editor.ts`):
+  - Uses Home Assistant `ha-form` schemas (`entity`, `text`, `icon`, `ui_color`, `boolean`, etc.) and dispatches `config-changed` events with the updated config.
+  - Keep `src/localize.ts` in sync when adding or renaming editor fields/options.
+- **Styles**: Separated into `src/card.styles.ts`, `src/editor.styles.ts`, and `src/more-info-dialog.styles.ts`.
+
+## Testing & Local HA Dev
+
+- **Unit tests** (`tests/unit/*.test.ts`): Vitest with `happy-dom` (`vitest.config.ts`).
+  - Run: `npm test` (or `npm run test:coverage`)
+- **E2E tests** (`tests/e2e/card.spec.ts`): Playwright against `tests/e2e/harness/server.mjs` on `http://127.0.0.1:4173` (`playwright.config.ts`).
+  - Run: `npm run test:e2e`
+- **Full validation**: `npm run test:all` (runs unit tests, Rollup build, and Playwright E2E tests).
+- **Local Home Assistant instance**: Configured in `.hass_dev/` (Docker via `npm run start:hass`, port 8123). Do not commit untracked runtime files under `.hass_dev/` (covered by `.gitignore`).
+
+## Code Review Strategy
+
+Use the `.agents/skills/code-review/SKILL.md` skill for code reviews, PR reviews, and pre-commit audits. It orchestrates three parallel read-only subagents—**UI Developer Expert**, **HA Custom Card Developer Expert**, and **Red Team Expert**—and synthesizes their findings into a single severity-ranked report.
+

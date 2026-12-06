@@ -54,8 +54,20 @@ export function ensureTileElementsLoaded(): Promise<void> {
         customElements.whenDefined(tag).catch(() => undefined)
       )
     );
-    const timeout = new Promise<void>((resolve) => setTimeout(resolve, 3000));
-    await Promise.race([defined, timeout]);
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<void>((resolve) => {
+      timeoutId = setTimeout(resolve, 3000);
+    });
+    try {
+      await Promise.race([defined, timeout]);
+    } finally {
+      if (timeoutId !== undefined) {
+        clearTimeout(timeoutId);
+      }
+      if (!areTileElementsLoaded()) {
+        loadPromise = undefined;
+      }
+    }
   })();
 
   return loadPromise;

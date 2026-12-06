@@ -78,8 +78,15 @@ export default css`
   .sensors-list {
     display: flex;
     flex-direction: column;
+    list-style: none;
     margin: auto 0;
+    padding: 0;
     gap: 4px;
+  }
+
+  .sensor-item {
+    margin: 0;
+    padding: 0;
   }
 
   .sensor-row {
@@ -132,7 +139,7 @@ export default css`
     font-weight: var(--ha-font-weight-medium, 500);
     font-variant-numeric: tabular-nums;
     color: var(--primary-text-color);
-    direction: ltr;
+    unicode-bidi: plaintext;
   }
 
   /* Controls section anchored at bottom, matching HA more-info controls */

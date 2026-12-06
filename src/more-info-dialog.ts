@@ -3,7 +3,7 @@ import { property } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { HassEntity } from "home-assistant-js-websocket";
-import { localizeField, type LocalizeKey } from "./localize";
+import { localizeField, localizeTimerAction, type LocalizeKey } from "./localize";
 import styles from "./more-info-dialog.styles";
 import type { HomeAssistant, LovelaceCardConfig } from "./types";
 import {
@@ -11,6 +11,8 @@ import {
   formatAutoOff,
   formatSensorReading,
   formatShutdownTime,
+  formatUnit,
+  isValidTimerMinutes,
 } from "./utils";
 
 type MoreInfoView = "info" | "history" | "settings" | "related";
@@ -36,6 +38,8 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
   @property({ type: Boolean }) open = false;
   @property({ type: String }) timerValue = "15";
   @property({ type: Number }) now: number = Date.now();
+
+  private _pendingServices = new Set<string>();
 
   static styles = styles;
 
@@ -132,16 +136,29 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
   }
 
   private _renderBody(entityState: HassEntity, isOn: boolean): TemplateResult {
-    const stateLabel =
-      this.hass.formatEntityState?.(entityState) ||
-      this.hass.localize(
-        isOn
-          ? "component.switch.entity_component._.state.on"
-          : "component.switch.entity_component._.state.off"
-      ) ||
-      (isOn ? "On" : "Off");
+    const isUnavailable =
+      entityState.state === "unavailable" || entityState.state === "unknown";
+    const stateLabel = isUnavailable
+      ? this.hass.formatEntityState?.(entityState) ||
+        this.hass.localize(`state.default.${entityState.state}`) ||
+        entityState.state
+      : this.hass.formatEntityState?.(entityState) ||
+        this.hass.localize(
+          isOn
+            ? "component.switch.entity_component._.state.on"
+            : "component.switch.entity_component._.state.off"
+        ) ||
+        (isOn ? "On" : "Off");
 
     const tempReading = this._getTemperatureReading();
+    const tempSensorLabel =
+      this.hass.states[this.config.icon_sensor]?.attributes?.friendly_name ||
+      localizeField(this.hass, "temperature");
+    const timerDurationLabel = formatUnit(
+      Number(this.timerValue),
+      "minute",
+      this.hass
+    );
     const sensors = this._getPopulatedSensors();
 
     return html`
@@ -151,6 +168,7 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
             ? html`<span> • </span><button
                   type="button"
                   class="state-temp-button"
+                  aria-label=${tempSensorLabel}
                   @click=${() =>
                     this._requestNativeMoreInfo(this.config.icon_sensor)}
                 >${tempReading}</button>`
@@ -165,25 +183,27 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
 
         ${sensors.length > 0
           ? html`
-              <div class="sensors-list" role="list">
+              <ul class="sensors-list">
                 ${sensors.map(
                   (sensor) => html`
-                    <button
-                      type="button"
-                      class="sensor-row"
-                      role="listitem"
-                      @click=${() => this._requestNativeMoreInfo(sensor.entityId)}
-                    >
-                      <ha-state-icon
-                        .hass=${this.hass}
-                        .stateObj=${sensor.stateObj}
-                      ></ha-state-icon>
-                      <span class="sensor-name">${sensor.label}</span>
-                      <span class="sensor-value">${sensor.value}</span>
-                    </button>
+                    <li class="sensor-item">
+                      <button
+                        type="button"
+                        class="sensor-row"
+                        @click=${() =>
+                          this._requestNativeMoreInfo(sensor.entityId)}
+                      >
+                        <ha-state-icon
+                          .hass=${this.hass}
+                          .stateObj=${sensor.stateObj}
+                        ></ha-state-icon>
+                        <span class="sensor-name">${sensor.label}</span>
+                        <span class="sensor-value">${sensor.value}</span>
+                      </button>
+                    </li>
                   `
                 )}
-              </div>
+              </ul>
             `
           : nothing}
 
@@ -191,20 +211,31 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
           <ha-control-button-group>
             <ha-control-button
               class=${classMap({ power: true, active: isOn })}
-              .label=${isOn ? "Turn off" : "Turn on"}
+              .label=${localizeField(this.hass, isOn ? "turn_off" : "turn_on")}
+              .disabled=${isUnavailable}
               @click=${this._toggleBoiler}
             >
               <ha-icon icon="mdi:power"></ha-icon>
             </ha-control-button>
             <ha-control-button
-              .label=${`Turn on for ${this.timerValue} min`}
+              .label=${localizeTimerAction(
+                this.hass,
+                "turn_on_timer",
+                timerDurationLabel
+              )}
+              .disabled=${isUnavailable}
               @click=${this._turnOnBoilerWithTimer}
             >
               <ha-icon icon="mdi:timer-outline"></ha-icon>
             </ha-control-button>
             <ha-control-button
               class="timer-value"
-              .label=${`Timer: ${this.timerValue} min`}
+              .label=${localizeTimerAction(
+                this.hass,
+                "timer_label",
+                timerDurationLabel
+              )}
+              .disabled=${isUnavailable}
               @click=${this._cycleTimerValue}
             ><span class="timer-value-text">${this.timerValue}</span></ha-control-button>
           </ha-control-button-group>
@@ -299,10 +330,33 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
     );
   }
 
+  private _isEntityUnavailable(): boolean {
+    const state = this.hass?.states?.[this.config.entity]?.state;
+    return state === "unavailable" || state === "unknown";
+  }
+
+  private _callBoilerService(
+    domain: string,
+    service: string,
+    serviceData: Record<string, unknown>
+  ): void {
+    const key = `${domain}.${service}`;
+    if (this._pendingServices.has(key)) return;
+    const result = this.hass.callService(domain, service, serviceData) as unknown;
+    if (result && typeof (result as Promise<unknown>).then === "function") {
+      this._pendingServices.add(key);
+      const clear = () => {
+        this._pendingServices.delete(key);
+      };
+      (result as Promise<unknown>).then(clear, clear);
+    }
+  }
+
   private _toggleBoiler(event: MouseEvent): void {
     event.stopPropagation();
     event.preventDefault();
-    this.hass.callService("homeassistant", "toggle", {
+    if (this._isEntityUnavailable()) return;
+    this._callBoilerService("homeassistant", "toggle", {
       entity_id: this.config.entity,
     });
   }
@@ -310,7 +364,10 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
   private _turnOnBoilerWithTimer(event: MouseEvent): void {
     event.stopPropagation();
     event.preventDefault();
-    this.hass.callService("switcher_kis", "turn_on_with_timer", {
+    if (this._isEntityUnavailable() || !isValidTimerMinutes(this.timerValue)) {
+      return;
+    }
+    this._callBoilerService("switcher_kis", "turn_on_with_timer", {
       entity_id: this.config.entity,
       timer_minutes: this.timerValue,
     });

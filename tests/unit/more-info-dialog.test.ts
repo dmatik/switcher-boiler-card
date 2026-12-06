@@ -240,6 +240,32 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     expect(row.querySelector(".sensor-name")!.textContent).toBe("זרם");
   });
 
+  it("uses Hebrew fallbacks for shutdown_time and auto_off even if HA falls back to English", async () => {
+    const dialog = await mountDialog(
+      {
+        shutdown_time: DEFAULT_SHUTDOWN_TIME_ENTITY,
+        auto_off: DEFAULT_AUTO_OFF_ENTITY,
+      },
+      {
+        language: "he",
+        localize: (key: string) => {
+          if (key === "component.switcher_kis.entity.sensor.shutdown_time.name") {
+            return "Shutdown time";
+          }
+          if (key === "component.switcher_kis.entity.sensor.auto_off.name") {
+            return "Auto-off";
+          }
+          return "";
+        },
+      }
+    );
+
+    const names = Array.from(
+      dialog.shadowRoot!.querySelectorAll(".sensor-row .sensor-name")
+    ).map((el) => el.textContent);
+    expect(names).toEqual(["זמן כיבוי", "כיבוי אוטומטי"]);
+  });
+
   it("hides Settings button for non-admin users", async () => {
     const dialog = await mountDialog(
       {},
@@ -258,5 +284,69 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
       'ha-icon-button[slot="headerActionItems"]'
     );
     expect(actionButtons).toHaveLength(1); // Only History
+  });
+
+  it("renders sensor rows as buttons inside list items without role=listitem on button", async () => {
+    const dialog = await mountDialog({ power: DEFAULT_POWER_ENTITY });
+    const list = dialog.shadowRoot!.querySelector("ul.sensors-list");
+    expect(list).not.toBeNull();
+    const rowBtn = list!.querySelector("li.sensor-item > button.sensor-row");
+    expect(rowBtn).not.toBeNull();
+    expect(rowBtn!.getAttribute("role")).toBeNull();
+  });
+
+  it("disables controls and blocks service calls when entity is unavailable", async () => {
+    const callService = vi.fn().mockResolvedValue(undefined);
+    const dialog = await mountDialog(
+      {},
+      {
+        states: {
+          [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "unavailable", {
+            friendly_name: "Boiler",
+          }),
+        },
+        callService,
+        formatEntityState: undefined,
+      }
+    );
+
+    expect(
+      dialog.shadowRoot!.querySelector(".state-value")?.textContent?.trim()
+    ).toBe("unavailable");
+
+    const buttons = dialog.shadowRoot!.querySelectorAll(
+      "ha-control-button"
+    ) as NodeListOf<HTMLElement & { disabled?: boolean }>;
+    expect(buttons).toHaveLength(3);
+    buttons.forEach((btn) => {
+      expect(btn.disabled).toBe(true);
+      btn.click();
+    });
+    expect(callService).not.toHaveBeenCalled();
+  });
+
+  it("sets aria-label on temperature button and localizes control button labels in Hebrew", async () => {
+    const dialog = await mountDialog(
+      { icon_sensor: DEFAULT_TEMP_ENTITY },
+      {
+        language: "he",
+        states: {
+          [DEFAULT_TEMP_ENTITY]: makeEntity(DEFAULT_TEMP_ENTITY, "42", {
+            friendly_name: "טמפרטורת דוד",
+          }),
+        },
+        localize: () => "",
+      }
+    );
+
+    const tempBtn = dialog.shadowRoot!.querySelector(".state-temp-button");
+    expect(tempBtn?.getAttribute("aria-label")).toBe("טמפרטורת דוד");
+
+    const buttons = dialog.shadowRoot!.querySelectorAll(
+      "ha-control-button"
+    ) as NodeListOf<HTMLElement & { label: string }>;
+    expect(buttons[0].label).toBe("הפעל");
+    expect(buttons[1].label).toBe("הפעל ל-15 דק׳");
+    expect(buttons[2].label).toBe("טיימר: 15 דק׳");
   });
 });
