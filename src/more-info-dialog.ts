@@ -13,6 +13,7 @@ import {
   formatShutdownTime,
   formatUnit,
   isValidTimerMinutes,
+  trimTrailingDecimalZeros,
 } from "./utils";
 
 type MoreInfoView = "info" | "history" | "settings" | "related";
@@ -294,6 +295,13 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
         this.hass.formatEntityState?.(stateObj) ||
         stateObj.state
       );
+    }
+    if (configKey === "current") {
+      const formatted =
+        this.hass.formatEntityState?.(stateObj) ||
+        formatSensorReading(this.hass, entityId) ||
+        stateObj.state;
+      return trimTrailingDecimalZeros(formatted);
     }
     return (
       this.hass.formatEntityState?.(stateObj) ||
