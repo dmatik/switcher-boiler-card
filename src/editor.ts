@@ -3,6 +3,7 @@ import { property, state } from "lit/decorators.js";
 import styles from "./editor.styles";
 import { localizeField, type LocalizeKey, withOptional } from "./localize";
 import type { HomeAssistant, LovelaceCardConfig } from "./types";
+import { AUTO_SENSOR_FIELDS, discoverRelatedBoilerSensors } from "./utils";
 
 const STATE_CONTENT_FIELDS: Array<{
   configKey: string;
@@ -331,6 +332,25 @@ export class SwitcherBoilerCardEditor extends LitElement {
 
   _valueChanged = (ev: CustomEvent) => {
     const nextConfig = { ...ev.detail.value };
+    const nextEntity =
+      typeof nextConfig.entity === "string" ? nextConfig.entity.trim() : "";
+    const prevEntity =
+      typeof this._config?.entity === "string"
+        ? this._config.entity.trim()
+        : "";
+
+    if (nextEntity && nextEntity !== prevEntity) {
+      const discovered = discoverRelatedBoilerSensors(this.hass, nextEntity);
+      for (const field of AUTO_SENSOR_FIELDS) {
+        const currentValue = nextConfig[field];
+        const isEmpty =
+          typeof currentValue !== "string" || currentValue.trim() === "";
+        if (isEmpty && discovered[field]) {
+          nextConfig[field] = discovered[field];
+        }
+      }
+    }
+
     const validKeys = new Set(this._getPopulatedStateContentKeys(nextConfig));
 
     if (Array.isArray(nextConfig.on_state_content)) {

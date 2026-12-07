@@ -1,6 +1,110 @@
-import type { HomeAssistant, LovelaceCardConfig } from "./types";
+import type {
+  EntityRegistryDisplayEntry,
+  HomeAssistant,
+  LovelaceCardConfig,
+} from "./types";
 
 export const DEFAULT_TIMER_VALUES = ["15", "30", "45", "60"];
+
+export const AUTO_SENSOR_FIELDS = [
+  "shutdown_time",
+  "auto_off",
+  "current",
+  "power",
+] as const;
+
+export type AutoSensorField = (typeof AUTO_SENSOR_FIELDS)[number];
+
+const SWITCHER_PLATFORM = "switcher_kis";
+
+const SENSOR_FIELD_MATCHERS: ReadonlyArray<{
+  field: AutoSensorField;
+  deviceClass: string;
+  preferredKeys: readonly string[];
+}> = [
+  {
+    field: "shutdown_time",
+    deviceClass: "timestamp",
+    preferredKeys: ["shutdown_time"],
+  },
+  {
+    field: "auto_off",
+    deviceClass: "duration",
+    preferredKeys: ["auto_off"],
+  },
+  {
+    field: "current",
+    deviceClass: "current",
+    preferredKeys: ["electric_current", "current"],
+  },
+  {
+    field: "power",
+    deviceClass: "power",
+    preferredKeys: ["power_consumption", "power"],
+  },
+];
+
+function pickSensorCandidate(
+  candidates: EntityRegistryDisplayEntry[],
+  preferredKeys: readonly string[]
+): EntityRegistryDisplayEntry {
+  const byTranslationKey = candidates.find(
+    (entry) =>
+      entry.translation_key && preferredKeys.includes(entry.translation_key)
+  );
+  if (byTranslationKey) return byTranslationKey;
+
+  const byEntitySuffix = candidates.find((entry) =>
+    preferredKeys.some((key) => entry.entity_id.endsWith(`_${key}`))
+  );
+  return byEntitySuffix ?? candidates[0];
+}
+
+/**
+ * Discovers enabled sibling `switcher_kis` sensors on the same device as
+ * `switchEntityId` for the four boiler sensor fields (`shutdown_time`,
+ * `auto_off`, `current`, `power`). Leaves `icon_sensor` untouched.
+ */
+export function discoverRelatedBoilerSensors(
+  hass: HomeAssistant | undefined,
+  switchEntityId: string
+): Partial<Record<AutoSensorField, string>> {
+  if (!hass?.entities || !switchEntityId) {
+    return {};
+  }
+
+  const switchEntry = hass.entities[switchEntityId];
+  if (
+    !switchEntry ||
+    switchEntry.platform !== SWITCHER_PLATFORM ||
+    !switchEntry.device_id
+  ) {
+    return {};
+  }
+
+  const deviceId = switchEntry.device_id;
+  const siblingSensors = Object.values(hass.entities).filter(
+    (entry) =>
+      entry.entity_id.startsWith("sensor.") &&
+      entry.device_id === deviceId &&
+      entry.platform === SWITCHER_PLATFORM &&
+      !entry.disabled_by &&
+      Boolean(hass.states?.[entry.entity_id])
+  );
+
+  const discovered: Partial<Record<AutoSensorField, string>> = {};
+  for (const { field, deviceClass, preferredKeys } of SENSOR_FIELD_MATCHERS) {
+    const candidates = siblingSensors.filter(
+      (entry) =>
+        hass.states[entry.entity_id]?.attributes?.device_class === deviceClass
+    );
+    if (candidates.length === 0) continue;
+
+    discovered[field] = pickSensorCandidate(candidates, preferredKeys).entity_id;
+  }
+
+  return discovered;
+}
 
 export function remainingSeconds(state: string, now: number): number | null {
   if (!state || state === "unknown" || state === "unavailable") {

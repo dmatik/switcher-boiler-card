@@ -1,7 +1,16 @@
 import type { HassEntityStates } from "home-assistant-js-websocket";
 
+export interface EntityRegistryDisplayEntry {
+  entity_id: string;
+  device_id?: string | null;
+  platform?: string;
+  translation_key?: string;
+  disabled_by?: string | null;
+}
+
 export interface HomeAssistant {
   states: HassEntityStates;
+  entities?: Record<string, EntityRegistryDisplayEntry>;
   locale?: {
     language: string;
     [key: string]: any;

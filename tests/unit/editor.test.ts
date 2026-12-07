@@ -8,6 +8,7 @@ import {
   DEFAULT_POWER_ENTITY,
   DEFAULT_SHUTDOWN_TIME_ENTITY,
   DEFAULT_TEMP_ENTITY,
+  makeEntity,
   registerStubHaElements,
 } from "../mocks/switcher-mock";
 
@@ -432,5 +433,279 @@ describe("SwitcherBoilerCardEditor", () => {
     expect(editor._computeLabelCallback({ name: "name" })).toBe(
       "name (Optional)"
     );
+  });
+
+  describe("auto-populating sensors when main entity changes", () => {
+    const SWITCH_B = "switch.switcher_guest";
+    const SHUTDOWN_B = "sensor.switcher_guest_shutdown_time";
+    const AUTO_OFF_B = "sensor.switcher_guest_auto_off";
+    const CURRENT_B = "sensor.switcher_guest_electric_current";
+    const POWER_B = "sensor.switcher_guest_power_consumption";
+    const TEMP_B = "sensor.switcher_guest_temperature";
+    const OTHER_DEVICE_POWER = "sensor.switcher_other_power";
+    const OTHER_PLATFORM_CURRENT = "sensor.mqtt_guest_current";
+
+    function createRegistryHass(options: {
+      disableAutoOff?: boolean;
+      omitPowerState?: boolean;
+      switchPlatform?: string;
+      includeDuplicatePower?: boolean;
+      omitDeviceId?: boolean;
+    } = {}) {
+      const states = {
+        [SWITCH_B]: makeEntity(SWITCH_B, "off"),
+        [SHUTDOWN_B]: makeEntity(SHUTDOWN_B, "2026-01-01T13:00:00Z", {
+          device_class: "timestamp",
+        }),
+        [AUTO_OFF_B]: makeEntity(AUTO_OFF_B, "120", {
+          device_class: "duration",
+        }),
+        [CURRENT_B]: makeEntity(CURRENT_B, "10", {
+          device_class: "current",
+        }),
+        ...(options.omitPowerState
+          ? {}
+          : {
+              [POWER_B]: makeEntity(POWER_B, "2200", {
+                device_class: "power",
+              }),
+            }),
+        ...(options.includeDuplicatePower
+          ? {
+              "sensor.switcher_guest_apparent_power": makeEntity(
+                "sensor.switcher_guest_apparent_power",
+                "2300",
+                { device_class: "power" }
+              ),
+            }
+          : {}),
+        [TEMP_B]: makeEntity(TEMP_B, "48", {
+          device_class: "temperature",
+        }),
+        [OTHER_DEVICE_POWER]: makeEntity(OTHER_DEVICE_POWER, "900", {
+          device_class: "power",
+        }),
+        [OTHER_PLATFORM_CURRENT]: makeEntity(OTHER_PLATFORM_CURRENT, "4", {
+          device_class: "current",
+        }),
+      };
+
+      const entities = {
+        [SWITCH_B]: {
+          entity_id: SWITCH_B,
+          device_id: options.omitDeviceId ? null : "dev-guest",
+          platform: options.switchPlatform ?? "switcher_kis",
+        },
+        [SHUTDOWN_B]: {
+          entity_id: SHUTDOWN_B,
+          device_id: "dev-guest",
+          platform: "switcher_kis",
+          translation_key: "shutdown_time",
+          disabled_by: null,
+        },
+        [AUTO_OFF_B]: {
+          entity_id: AUTO_OFF_B,
+          device_id: "dev-guest",
+          platform: "switcher_kis",
+          translation_key: "auto_off",
+          disabled_by: options.disableAutoOff ? "integration" : null,
+        },
+        [CURRENT_B]: {
+          entity_id: CURRENT_B,
+          device_id: "dev-guest",
+          platform: "switcher_kis",
+          translation_key: "electric_current",
+          disabled_by: null,
+        },
+        ...(options.includeDuplicatePower
+          ? {
+              "sensor.switcher_guest_apparent_power": {
+                entity_id: "sensor.switcher_guest_apparent_power",
+                device_id: "dev-guest",
+                platform: "switcher_kis",
+                translation_key: "apparent_power",
+                disabled_by: null,
+              },
+            }
+          : {}),
+        [POWER_B]: {
+          entity_id: POWER_B,
+          device_id: "dev-guest",
+          platform: "switcher_kis",
+          translation_key: "power_consumption",
+          disabled_by: null,
+        },
+        [TEMP_B]: {
+          entity_id: TEMP_B,
+          device_id: "dev-guest",
+          platform: "switcher_kis",
+          translation_key: "temperature",
+          disabled_by: null,
+        },
+        [OTHER_DEVICE_POWER]: {
+          entity_id: OTHER_DEVICE_POWER,
+          device_id: "dev-other",
+          platform: "switcher_kis",
+          translation_key: "power_consumption",
+          disabled_by: null,
+        },
+        [OTHER_PLATFORM_CURRENT]: {
+          entity_id: OTHER_PLATFORM_CURRENT,
+          device_id: "dev-guest",
+          platform: "mqtt",
+          disabled_by: null,
+        },
+      };
+
+      return createMockHass({ states, entities });
+    }
+
+    function dispatchEntityChange(
+      editor: SwitcherBoilerCardEditor,
+      nextConfig: Record<string, unknown>
+    ) {
+      const entityForm = editor.shadowRoot!.querySelector(
+        'ha-form[data-section="entity"]'
+      )!;
+      entityForm.dispatchEvent(
+        new CustomEvent("value-changed", {
+          detail: { value: nextConfig },
+        })
+      );
+    }
+
+    it("populates all 4 enabled switcher_kis sensors when entity changes and leaves icon_sensor untouched", async () => {
+      const editor = await mountEditor({ entity: "switch.other" });
+      editor.hass = createRegistryHass();
+
+      const events: Array<{ config: Record<string, unknown> }> = [];
+      editor.addEventListener("config-changed", (e: Event) => {
+        events.push((e as CustomEvent).detail);
+      });
+
+      dispatchEntityChange(editor, { ...editor._config, entity: SWITCH_B });
+
+      expect(events).toHaveLength(1);
+      expect(events[0].config.shutdown_time).toBe(SHUTDOWN_B);
+      expect(events[0].config.auto_off).toBe(AUTO_OFF_B);
+      expect(events[0].config.current).toBe(CURRENT_B);
+      expect(events[0].config.power).toBe(POWER_B);
+      expect(events[0].config.icon_sensor).toBeUndefined();
+    });
+
+    it("skips disabled sensors and sensors missing from hass.states", async () => {
+      const editor = await mountEditor({ entity: "switch.other" });
+      editor.hass = createRegistryHass({
+        disableAutoOff: true,
+        omitPowerState: true,
+      });
+
+      const events: Array<{ config: Record<string, unknown> }> = [];
+      editor.addEventListener("config-changed", (e: Event) => {
+        events.push((e as CustomEvent).detail);
+      });
+
+      dispatchEntityChange(editor, { ...editor._config, entity: SWITCH_B });
+
+      expect(events).toHaveLength(1);
+      expect(events[0].config.shutdown_time).toBe(SHUTDOWN_B);
+      expect(events[0].config.auto_off).toBeUndefined();
+      expect(events[0].config.current).toBe(CURRENT_B);
+      expect(events[0].config.power).toBeUndefined();
+    });
+
+    it("does not override already-populated sensor fields or icon_sensor", async () => {
+      const editor = await mountEditor({
+        entity: "switch.other",
+        power: "sensor.custom_power",
+        icon_sensor: "sensor.custom_temp",
+      });
+      editor.hass = createRegistryHass();
+
+      const events: Array<{ config: Record<string, unknown> }> = [];
+      editor.addEventListener("config-changed", (e: Event) => {
+        events.push((e as CustomEvent).detail);
+      });
+
+      dispatchEntityChange(editor, { ...editor._config, entity: SWITCH_B });
+
+      expect(events).toHaveLength(1);
+      expect(events[0].config.shutdown_time).toBe(SHUTDOWN_B);
+      expect(events[0].config.auto_off).toBe(AUTO_OFF_B);
+      expect(events[0].config.current).toBe(CURRENT_B);
+      expect(events[0].config.power).toBe("sensor.custom_power");
+      expect(events[0].config.icon_sensor).toBe("sensor.custom_temp");
+    });
+
+    it("ignores non-switcher_kis switches and switches without device_id", async () => {
+      const editor = await mountEditor({ entity: "switch.other" });
+      const events: Array<{ config: Record<string, unknown> }> = [];
+      editor.addEventListener("config-changed", (e: Event) => {
+        events.push((e as CustomEvent).detail);
+      });
+
+      editor.hass = createRegistryHass({ switchPlatform: "mqtt" });
+      dispatchEntityChange(editor, { ...editor._config, entity: SWITCH_B });
+      expect(events[0].config.shutdown_time).toBeUndefined();
+
+      editor.hass = createRegistryHass({ omitDeviceId: true });
+      dispatchEntityChange(editor, { ...editor._config, entity: SWITCH_B });
+      expect(events[1].config.shutdown_time).toBeUndefined();
+    });
+
+    it("does not re-populate when clearing a sensor or editing another field", async () => {
+      const editor = await mountEditor({
+        entity: SWITCH_B,
+        power: POWER_B,
+      });
+      editor.hass = createRegistryHass();
+
+      const events: Array<{ config: Record<string, unknown> }> = [];
+      editor.addEventListener("config-changed", (e: Event) => {
+        events.push((e as CustomEvent).detail);
+      });
+
+      const sensorsForm = editor.shadowRoot!.querySelector(
+        'ha-expansion-panel[data-section="sensors"] ha-form'
+      )!;
+      sensorsForm.dispatchEvent(
+        new CustomEvent("value-changed", {
+          detail: { value: { ...editor._config, power: "" } },
+        })
+      );
+
+      expect(events).toHaveLength(1);
+      expect(events[0].config.power).toBe("");
+      expect(events[0].config.shutdown_time).toBeUndefined();
+    });
+
+    it("prefers switcher_kis translation_key when multiple sensors share a device_class", async () => {
+      const editor = await mountEditor({ entity: "switch.other" });
+      editor.hass = createRegistryHass({ includeDuplicatePower: true });
+
+      const events: Array<{ config: Record<string, unknown> }> = [];
+      editor.addEventListener("config-changed", (e: Event) => {
+        events.push((e as CustomEvent).detail);
+      });
+
+      dispatchEntityChange(editor, { ...editor._config, entity: SWITCH_B });
+
+      expect(events[0].config.power).toBe(POWER_B);
+    });
+
+    it("handles missing hass.entities gracefully", async () => {
+      const editor = await mountEditor({ entity: "switch.other" });
+      editor.hass = createMockHass();
+
+      const events: Array<{ config: Record<string, unknown> }> = [];
+      editor.addEventListener("config-changed", (e: Event) => {
+        events.push((e as CustomEvent).detail);
+      });
+
+      dispatchEntityChange(editor, { ...editor._config, entity: SWITCH_B });
+
+      expect(events).toHaveLength(1);
+      expect(events[0].config.shutdown_time).toBeUndefined();
+    });
   });
 });

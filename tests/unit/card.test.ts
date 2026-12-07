@@ -916,6 +916,87 @@ describe("SwitcherBoilerCard", () => {
       ).toBe("switch.my_boiler");
     });
 
+    it("pre-populates enabled switcher_kis sensors in getStubConfig only when a switcher_kis switch is preselected", () => {
+      const hass = createMockHass({
+        states: {
+          [DEFAULT_SHUTDOWN_TIME_ENTITY]: makeEntity(
+            DEFAULT_SHUTDOWN_TIME_ENTITY,
+            "2026-01-01T13:00:00Z",
+            { device_class: "timestamp" }
+          ),
+        },
+        entities: {
+          [DEFAULT_ENTITY_ID]: {
+            entity_id: DEFAULT_ENTITY_ID,
+            device_id: "dev-1",
+            platform: "switcher_kis",
+          },
+          [DEFAULT_SHUTDOWN_TIME_ENTITY]: {
+            entity_id: DEFAULT_SHUTDOWN_TIME_ENTITY,
+            device_id: "dev-1",
+            platform: "switcher_kis",
+            translation_key: "shutdown_time",
+            disabled_by: null,
+          },
+          [DEFAULT_AUTO_OFF_ENTITY]: {
+            entity_id: DEFAULT_AUTO_OFF_ENTITY,
+            device_id: "dev-1",
+            platform: "switcher_kis",
+            translation_key: "auto_off",
+            disabled_by: "integration",
+          },
+          [DEFAULT_CURRENT_ENTITY]: {
+            entity_id: DEFAULT_CURRENT_ENTITY,
+            device_id: "dev-1",
+            platform: "switcher_kis",
+            translation_key: "electric_current",
+            disabled_by: null,
+          },
+          [DEFAULT_POWER_ENTITY]: {
+            entity_id: DEFAULT_POWER_ENTITY,
+            device_id: "dev-1",
+            platform: "switcher_kis",
+            translation_key: "power_consumption",
+            disabled_by: null,
+          },
+          [DEFAULT_TEMP_ENTITY]: {
+            entity_id: DEFAULT_TEMP_ENTITY,
+            device_id: "dev-1",
+            platform: "switcher_kis",
+            translation_key: "temperature",
+            disabled_by: null,
+          },
+        },
+      });
+
+      const stub = SwitcherBoilerCard.getStubConfig(hass);
+      expect(stub).toMatchObject({
+        entity: DEFAULT_ENTITY_ID,
+        shutdown_time: DEFAULT_SHUTDOWN_TIME_ENTITY,
+        auto_off: "",
+        current: DEFAULT_CURRENT_ENTITY,
+        power: DEFAULT_POWER_ENTITY,
+        icon_sensor: "",
+      });
+
+      const noSwitchHass = createMockHass({
+        states: {
+          [DEFAULT_ENTITY_ID]: undefined,
+        },
+        entities: {
+          [DEFAULT_POWER_ENTITY]: {
+            entity_id: DEFAULT_POWER_ENTITY,
+            device_id: "dev-1",
+            platform: "switcher_kis",
+            disabled_by: null,
+          },
+        },
+      });
+      const emptyStub = SwitcherBoilerCard.getStubConfig(noSwitchHass);
+      expect(emptyStub.entity).toBe("");
+      expect(emptyStub.power).toBe("");
+    });
+
     it("does not attach native more-info watcher if card disconnects before microtask", async () => {
       const nativeMoreInfo = document.createElement("ha-more-info-dialog");
       nativeMoreInfo.attachShadow({ mode: "open" });
