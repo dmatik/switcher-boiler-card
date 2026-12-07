@@ -1,6 +1,10 @@
 import { vi } from "vitest";
 import type { HassEntity, HassEntityStates } from "home-assistant-js-websocket";
-import type { HomeAssistant, LovelaceCardConfig } from "../../src/types";
+import type {
+  EntityRegistryDisplayEntry,
+  HomeAssistant,
+  LovelaceCardConfig,
+} from "../../src/types";
 
 export const DEFAULT_ENTITY_ID = "switch.switcher_boiler";
 export const DEFAULT_SHUTDOWN_TIME_ENTITY =
@@ -97,6 +101,7 @@ const LOCALIZATIONS: Record<string, string> = {
 
 export interface MockHassOptions {
   states?: Record<string, HassEntity | undefined>;
+  entities?: Record<string, EntityRegistryDisplayEntry>;
   language?: string;
   localize?: (key: string, ...args: unknown[]) => string;
   callService?: HomeAssistant["callService"];
@@ -105,6 +110,7 @@ export interface MockHassOptions {
 export function createMockHass(options: MockHassOptions = {}): HomeAssistant {
   return {
     states: createMockStates(options.states),
+    entities: options.entities,
     locale: {
       language: options.language ?? "en",
     },

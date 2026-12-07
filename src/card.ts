@@ -12,6 +12,7 @@ import {
 import { localizeField, localizeTimerAction } from "./localize";
 import {
   computeTileColor,
+  discoverRelatedBoilerSensors,
   formatAutoOff,
   formatSensorReading,
   formatShutdownTime,
@@ -199,18 +200,22 @@ export class SwitcherBoilerCard extends LitElement {
       switchEntities.find((id) => /switcher|boiler/i.test(id)) ??
       switchEntities[0] ??
       "";
+    const discovered =
+      defaultEntity && hass
+        ? discoverRelatedBoilerSensors(hass, defaultEntity)
+        : {};
 
     return {
       type: "custom:switcher-boiler-card",
       name: "Boiler",
       entity: defaultEntity,
       icon: "",
-      shutdown_time: "",
+      shutdown_time: discovered.shutdown_time ?? "",
       shutdown_time_format: "short",
-      auto_off: "",
+      auto_off: discovered.auto_off ?? "",
       auto_off_time_format: "short",
-      current: "",
-      power: "",
+      current: discovered.current ?? "",
+      power: discovered.power ?? "",
       icon_sensor: "",
       on_state_content: [],
       off_state_content: [],

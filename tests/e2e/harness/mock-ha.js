@@ -277,14 +277,15 @@ window.__e2e = {
       },
     };
   },
-  mountEditor(config = {}) {
+  mountEditor(config = {}, hassOverrides = {}) {
     const stage = document.getElementById("stage");
     stage.innerHTML = "";
     this.configChangedEvents = [];
 
     const editor = document.createElement("switcher-boiler-card-editor");
     editor.hass = {
-      states: {},
+      states: hassOverrides.states ?? {},
+      entities: hassOverrides.entities,
       locale: { language: "en" },
       localize: (key) => LOCALIZATIONS[key] ?? "",
       callService: async () => {},

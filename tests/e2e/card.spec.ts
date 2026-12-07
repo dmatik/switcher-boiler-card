@@ -248,7 +248,7 @@ test.describe("switcher-boiler-card E2E (Mock HA Harness)", () => {
     page,
   }) => {
     await page.goto("/tests/e2e/harness/index.html");
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
       window.__e2e.mountEditor({ timer_values: ["15", "30"] });
     });
 
@@ -272,5 +272,122 @@ test.describe("switcher-boiler-card E2E (Mock HA Harness)", () => {
     const events = await page.evaluate(() => window.__e2e.configChangedEvents);
     expect(events).toHaveLength(1);
     expect(events[0].config.timer_values).toEqual(["15", "30", "90"]);
+  });
+
+  test("editor auto-populates enabled switcher_kis sensors when entity changes without overriding existing fields or icon_sensor", async ({
+    page,
+  }) => {
+    await page.goto("/tests/e2e/harness/index.html");
+    await page.evaluate(async () => {
+      window.__e2e.mountEditor(
+        {
+          entity: "switch.old_boiler",
+          power: "sensor.custom_power",
+        },
+        {
+          states: {
+            "switch.switcher_guest": {
+              entity_id: "switch.switcher_guest",
+              state: "off",
+              attributes: {},
+            },
+            "sensor.switcher_guest_shutdown_time": {
+              entity_id: "sensor.switcher_guest_shutdown_time",
+              state: "2026-01-01T13:00:00Z",
+              attributes: { device_class: "timestamp" },
+            },
+            "sensor.switcher_guest_auto_off": {
+              entity_id: "sensor.switcher_guest_auto_off",
+              state: "120",
+              attributes: { device_class: "duration" },
+            },
+            "sensor.switcher_guest_electric_current": {
+              entity_id: "sensor.switcher_guest_electric_current",
+              state: "10",
+              attributes: { device_class: "current" },
+            },
+            "sensor.switcher_guest_power_consumption": {
+              entity_id: "sensor.switcher_guest_power_consumption",
+              state: "2200",
+              attributes: { device_class: "power" },
+            },
+            "sensor.switcher_guest_temperature": {
+              entity_id: "sensor.switcher_guest_temperature",
+              state: "45",
+              attributes: { device_class: "temperature" },
+            },
+          },
+          entities: {
+            "switch.switcher_guest": {
+              entity_id: "switch.switcher_guest",
+              device_id: "dev-guest",
+              platform: "switcher_kis",
+            },
+            "sensor.switcher_guest_shutdown_time": {
+              entity_id: "sensor.switcher_guest_shutdown_time",
+              device_id: "dev-guest",
+              platform: "switcher_kis",
+              translation_key: "shutdown_time",
+              disabled_by: null,
+            },
+            "sensor.switcher_guest_auto_off": {
+              entity_id: "sensor.switcher_guest_auto_off",
+              device_id: "dev-guest",
+              platform: "switcher_kis",
+              translation_key: "auto_off",
+              disabled_by: "integration",
+            },
+            "sensor.switcher_guest_electric_current": {
+              entity_id: "sensor.switcher_guest_electric_current",
+              device_id: "dev-guest",
+              platform: "switcher_kis",
+              translation_key: "electric_current",
+              disabled_by: null,
+            },
+            "sensor.switcher_guest_power_consumption": {
+              entity_id: "sensor.switcher_guest_power_consumption",
+              device_id: "dev-guest",
+              platform: "switcher_kis",
+              translation_key: "power_consumption",
+              disabled_by: null,
+            },
+            "sensor.switcher_guest_temperature": {
+              entity_id: "sensor.switcher_guest_temperature",
+              device_id: "dev-guest",
+              platform: "switcher_kis",
+              translation_key: "temperature",
+              disabled_by: null,
+            },
+          },
+        }
+      );
+
+      const editor = document.querySelector("switcher-boiler-card-editor");
+      await editor.updateComplete;
+      const entityForm = editor.shadowRoot.querySelector(
+        'ha-form[data-section="entity"]'
+      );
+      entityForm.dispatchEvent(
+        new CustomEvent("value-changed", {
+          detail: {
+            value: {
+              ...editor._config,
+              entity: "switch.switcher_guest",
+            },
+          },
+        })
+      );
+    });
+
+    const events = await page.evaluate(() => window.__e2e.configChangedEvents);
+    expect(events).toHaveLength(1);
+    expect(events[0].config).toMatchObject({
+      entity: "switch.switcher_guest",
+      shutdown_time: "sensor.switcher_guest_shutdown_time",
+      current: "sensor.switcher_guest_electric_current",
+      power: "sensor.custom_power",
+    });
+    expect(events[0].config.auto_off).toBeUndefined();
+    expect(events[0].config.icon_sensor).toBeUndefined();
   });
 });
