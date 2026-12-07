@@ -291,7 +291,7 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
     }
     if (configKey === "auto_off") {
       return (
-        formatAutoOff(this.hass, entityId) ||
+        formatAutoOff(this.hass, entityId, this.config.auto_off_time_format) ||
         this.hass.formatEntityState?.(stateObj) ||
         stateObj.state
       );

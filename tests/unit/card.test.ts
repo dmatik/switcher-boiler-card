@@ -101,6 +101,7 @@ describe("SwitcherBoilerCard", () => {
         shutdown_time: "",
         shutdown_time_format: "short",
         auto_off: "",
+        auto_off_time_format: "short",
         current: "",
         power: "",
         on_state_content: [],
@@ -167,7 +168,7 @@ describe("SwitcherBoilerCard", () => {
       });
 
       expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe(
-        "300 min • 42.5°C • 0A"
+        "5:00 • 42.5°C • 0A"
       );
     });
 
@@ -225,17 +226,103 @@ describe("SwitcherBoilerCard", () => {
       expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe("On");
     });
 
-    it("formats auto_off in localized minutes unit", async () => {
-      const card = await mountCard(
-        {
-          auto_off: DEFAULT_AUTO_OFF_ENTITY,
-          off_state_content: ["auto_off"],
-        },
-        { language: "he" }
+    it("formats auto_off using auto_off_time_format (short, hh:mm, and minutes) and unit_of_measurement", async () => {
+      // Default short format: 300 min -> "5:00"
+      const card = await mountCard({
+        auto_off: DEFAULT_AUTO_OFF_ENTITY,
+        off_state_content: ["auto_off"],
+      });
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe(
+        "5:00"
       );
 
-      expect(card.shadowRoot!.querySelector("#state")!.textContent).toContain(
-        "300"
+      // Under 1 hour in Hebrew -> "45 דק׳"
+      card.hass = createMockHass({
+        language: "he",
+        states: {
+          [DEFAULT_AUTO_OFF_ENTITY]: makeEntity(DEFAULT_AUTO_OFF_ENTITY, "45", {
+            unit_of_measurement: "min",
+          }),
+        },
+      });
+      await card.updateComplete;
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe(
+        "45 דק׳"
+      );
+
+      // Seconds unit under 1 minute -> "45 sec", zero -> "--"
+      card.hass = createMockHass({
+        states: {
+          [DEFAULT_AUTO_OFF_ENTITY]: makeEntity(DEFAULT_AUTO_OFF_ENTITY, "45", {
+            unit_of_measurement: "s",
+          }),
+        },
+      });
+      await card.updateComplete;
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe(
+        "45 sec"
+      );
+
+      card.hass = createMockHass({
+        states: {
+          [DEFAULT_AUTO_OFF_ENTITY]: makeEntity(DEFAULT_AUTO_OFF_ENTITY, "0", {
+            unit_of_measurement: "min",
+          }),
+        },
+      });
+      await card.updateComplete;
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe("--");
+
+      // hh:mm format -> "05:00" for 5h, "00:00" for 0
+      card.setConfig(
+        createMockConfig({
+          auto_off: DEFAULT_AUTO_OFF_ENTITY,
+          auto_off_time_format: "hh:mm",
+          off_state_content: ["auto_off"],
+        })
+      );
+      card.hass = createMockHass({
+        states: {
+          [DEFAULT_AUTO_OFF_ENTITY]: makeEntity(DEFAULT_AUTO_OFF_ENTITY, "5", {
+            unit_of_measurement: "h",
+          }),
+        },
+      });
+      await card.updateComplete;
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe(
+        "05:00"
+      );
+
+      card.hass = createMockHass({
+        states: {
+          [DEFAULT_AUTO_OFF_ENTITY]: makeEntity(DEFAULT_AUTO_OFF_ENTITY, "0", {
+            unit_of_measurement: "min",
+          }),
+        },
+      });
+      await card.updateComplete;
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe(
+        "00:00"
+      );
+
+      // minutes format -> "300 min"
+      card.setConfig(
+        createMockConfig({
+          auto_off: DEFAULT_AUTO_OFF_ENTITY,
+          auto_off_time_format: "minutes",
+          off_state_content: ["auto_off"],
+        })
+      );
+      card.hass = createMockHass({
+        states: {
+          [DEFAULT_AUTO_OFF_ENTITY]: makeEntity(DEFAULT_AUTO_OFF_ENTITY, "300", {
+            unit_of_measurement: "min",
+          }),
+        },
+      });
+      await card.updateComplete;
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe(
+        "300 min"
       );
     });
 

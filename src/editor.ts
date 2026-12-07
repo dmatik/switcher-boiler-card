@@ -44,6 +44,7 @@ export class SwitcherBoilerCardEditor extends LitElement {
       ...config,
       // The card renders `short` when the key is absent, so show that in the UI.
       shutdown_time_format: config.shutdown_time_format ?? "short",
+      auto_off_time_format: config.auto_off_time_format ?? "short",
       show_buttons: config.show_buttons ?? true,
       cold_threshold: config.cold_threshold ?? 20,
       hot_threshold: config.hot_threshold ?? 50,
@@ -138,6 +139,28 @@ export class SwitcherBoilerCardEditor extends LitElement {
                 label: localizeField(this.hass, "short_format_option"),
               },
               { value: "hh:mm:ss", label: "hh:mm:ss" },
+            ],
+          },
+        },
+      });
+    }
+
+    if (this._config.auto_off) {
+      schema.push({
+        name: "auto_off_time_format",
+        selector: {
+          select: {
+            mode: "dropdown",
+            options: [
+              {
+                value: "short",
+                label: localizeField(this.hass, "short_format_option"),
+              },
+              { value: "hh:mm", label: "hh:mm" },
+              {
+                value: "minutes",
+                label: localizeField(this.hass, "minutes_format_option"),
+              },
             ],
           },
         },
@@ -330,6 +353,7 @@ export class SwitcherBoilerCardEditor extends LitElement {
       case "shutdown_time":
       case "shutdown_time_format":
       case "auto_off":
+      case "auto_off_time_format":
       case "current":
       case "power":
       case "on_state_content":

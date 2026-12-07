@@ -124,7 +124,11 @@ export class SwitcherBoilerCard extends LitElement {
           ? formatShutdownTime(this.hass, this.config, this._now) || null
           : null;
       case "auto_off":
-        return formatAutoOff(this.hass, this.config.auto_off);
+        return formatAutoOff(
+          this.hass,
+          this.config.auto_off,
+          this.config.auto_off_time_format
+        );
       case "current":
         return formatSensorReading(this.hass, this.config.current);
       case "power":
@@ -204,6 +208,7 @@ export class SwitcherBoilerCard extends LitElement {
       shutdown_time: "",
       shutdown_time_format: "short",
       auto_off: "",
+      auto_off_time_format: "short",
       current: "",
       power: "",
       icon_sensor: "",

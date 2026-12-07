@@ -42,7 +42,7 @@ test.describe("switcher-boiler-card E2E (Mock HA Harness)", () => {
 
     const card = page.locator("switcher-boiler-card");
     await expect(card.locator("#name")).toHaveText("Boiler");
-    await expect(card.locator("#state")).toHaveText("300 min • 0A");
+    await expect(card.locator("#state")).toHaveText("5:00 • 0A");
     await expect(card.locator("ha-card")).not.toHaveClass(/active/);
 
     // Click power button -> toggles ON in mock HA controller
@@ -183,6 +183,9 @@ test.describe("switcher-boiler-card E2E (Mock HA Harness)", () => {
     await expect(dialog.locator(".dialog-content")).toBeVisible();
     await expect(dialog.locator(".state-value")).toHaveText("Off • 42.5°C");
     await expect(dialog.locator(".sensor-row")).toHaveCount(2);
+    await expect(dialog.locator(".sensor-row .sensor-value").nth(0)).toHaveText(
+      "5:00"
+    );
 
     // Cycle timer and toggle boiler inside custom popup
     await dialog.locator("ha-control-button.timer-value").click();

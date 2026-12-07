@@ -4,12 +4,14 @@ export type LocalizeKey =
   | "shutdown_time"
   | "shutdown_time_format"
   | "auto_off"
+  | "auto_off_time_format"
   | "current"
   | "power"
   | "temperature"
   | "on_state_content"
   | "off_state_content"
   | "short_format_option"
+  | "minutes_format_option"
   | "icon_sensor"
   | "color_thresholds"
   | "cold_threshold"
@@ -34,12 +36,14 @@ const FALLBACKS: Record<string, Record<LocalizeKey, string>> = {
     shutdown_time: "Shutdown time",
     shutdown_time_format: "Shutdown time format",
     auto_off: "Auto-off",
+    auto_off_time_format: "Auto-off time format",
     current: "Current",
     power: "Power",
     temperature: "Temperature",
     on_state_content: "State content - On",
     off_state_content: "State content - Off",
     short_format_option: "Short (15 min / 45 sec / 1:05)",
+    minutes_format_option: "Minutes (300 min)",
     icon_sensor: "Icon Sensor",
     color_thresholds: "Color Thresholds",
     cold_threshold: "Cold Threshold",
@@ -63,12 +67,14 @@ const FALLBACKS: Record<string, Record<LocalizeKey, string>> = {
     shutdown_time: "זמן כיבוי",
     shutdown_time_format: "פורמט זמן כיבוי",
     auto_off: "כיבוי אוטומטי",
+    auto_off_time_format: "פורמט זמן כיבוי אוטומטי",
     current: "זרם",
     power: "הספק",
     temperature: "טמפרטורה",
     on_state_content: "תוכן המצב - פעיל",
     off_state_content: "תוכן המצב - כבוי",
     short_format_option: "קצר (15 דק׳ / 45 שנ׳ / 1:05)",
+    minutes_format_option: "דקות (300 דק׳)",
     icon_sensor: "חיישן אייקון",
     color_thresholds: "ספי צבע",
     cold_threshold: "סף קור",
@@ -237,7 +243,9 @@ export function localizeField(
       );
     case "sensors":
     case "shutdown_time_format":
+    case "auto_off_time_format":
     case "short_format_option":
+    case "minutes_format_option":
     case "icon_sensor":
     case "color_thresholds":
     case "cold_threshold":
