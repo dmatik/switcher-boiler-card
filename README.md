@@ -23,7 +23,7 @@ Welcome to our [Smart Home Israel](https://discord.gg/ayZ3Kkg) Discord channel t
 
 -   Fully supports HA UI Editor (no need to edit YAML code).
 -   Displays remaining time in state field.
--   Optional Switcher sensors: Shutdown time (duration string or live countdown for `device_class: timestamp` sensors, see `shutdown_time_format`), Auto-off (minutes), Current, and Power.
+-   Optional Switcher sensors: Shutdown time (duration string or live countdown for `device_class: timestamp` sensors, see `shutdown_time_format`), Auto-off (see `auto_off_time_format`), Current, and Power.
 -   Configurable On and Off state content lists to choose which populated sensors (plus Temperature when `icon_sensor` is set) are shown and in what order.
 -   Optional icon sensor, very useful to display water temperature (if you have it installed separatelly), instead if icon.
 -   Optional temperature color thresholds when icon sensor is being used.
@@ -87,7 +87,8 @@ The card can be fully configured from HA UI Editor.
 | `show_buttons`       | Show the bottom control button row. Set to `false` for a compact 1-row tile card.       | no                               | true                            |
 | `shutdown_time`      | Shutdown time sensor entity (`device_class: timestamp` rendered as a live countdown, or duration string shown verbatim). | no                               |                                 |
 | `shutdown_time_format` | How a `device_class: timestamp` `shutdown_time` is rendered. `short` = `1:05` over an hour, `15 min` under an hour (rounded up), `45 sec` in the final minute; `hh:mm:ss` = full countdown. Ignored for duration-string sensors. | no | `short` |
-| `auto_off`           | Auto-off sensor entity (`device_class: duration`), displayed in minutes.              | no                               |                                 |
+| `auto_off`           | Auto-off sensor entity (`device_class: duration`), rendered using `auto_off_time_format`. | no                               |                                 |
+| `auto_off_time_format` | How `auto_off` is rendered. `short` = `1:05` over an hour, `15 min` under an hour, `45 sec` in the final minute; `hh:mm` = `05:00` (no seconds); `minutes` = raw minutes (`300 min`). | no | `short` |
 | `current`            | Electric current sensor entity (`device_class: current`).                             | no                               |                                 |
 | `power`              | Power consumption sensor entity (`device_class: power`).                              | no                               |                                 |
 | `icon_sensor`        | Icon Sensor entity. Displayed when Switcher is On and Off. Must be numeric.           | no                               |                                 |
@@ -110,6 +111,7 @@ show_buttons: true
 shutdown_time: sensor.switcher_touch_d54f_shutdown_time
 shutdown_time_format: short
 auto_off: sensor.switcher_touch_d54f_auto_off
+auto_off_time_format: short
 current: sensor.switcher_touch_d54f_current
 power: sensor.switcher_touch_d54f_power
 icon_sensor: sensor.switcher_water_temperature

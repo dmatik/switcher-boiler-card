@@ -167,7 +167,7 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
       "On • 42.5°C"
     );
     expect(names).toEqual(["Shutdown time", "Auto-off", "Power"]);
-    expect(values).toEqual(["15 min", "300 min", "2500W"]);
+    expect(values).toEqual(["15 min", "5:00", "2500W"]);
 
     const nativeEvents: Array<{ entityId: string }> = [];
     dialog.addEventListener("open-native-more-info", (e: Event) => {
@@ -348,6 +348,66 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     expect(buttons[0].label).toBe("הפעל");
     expect(buttons[1].label).toBe("הפעל ל-15 דק׳");
     expect(buttons[2].label).toBe("טיימר: 15 דק׳");
+  });
+
+  it("formats auto_off in the popup using auto_off_time_format (defaults to short when omitted)", async () => {
+    const dialog = await mountDialog(
+      {
+        auto_off: DEFAULT_AUTO_OFF_ENTITY,
+      },
+      {
+        states: {
+          [DEFAULT_AUTO_OFF_ENTITY]: makeEntity(DEFAULT_AUTO_OFF_ENTITY, "300", {
+            friendly_name: "Auto-off",
+            device_class: "duration",
+            unit_of_measurement: "min",
+          }),
+        },
+      }
+    );
+
+    expect(
+      dialog.shadowRoot!.querySelector(".sensor-row .sensor-value")?.textContent
+    ).toBe("5:00");
+
+    dialog.config = createMockConfig({
+      auto_off: DEFAULT_AUTO_OFF_ENTITY,
+      auto_off_time_format: "hh:mm",
+    });
+    await dialog.updateComplete;
+
+    expect(
+      dialog.shadowRoot!.querySelector(".sensor-row .sensor-value")?.textContent
+    ).toBe("05:00");
+
+    dialog.config = createMockConfig({
+      auto_off: DEFAULT_AUTO_OFF_ENTITY,
+      auto_off_time_format: "minutes",
+    });
+    await dialog.updateComplete;
+
+    expect(
+      dialog.shadowRoot!.querySelector(".sensor-row .sensor-value")?.textContent
+    ).toBe("300 min");
+
+    dialog.config = createMockConfig({
+      auto_off: DEFAULT_AUTO_OFF_ENTITY,
+      auto_off_time_format: "short",
+    });
+    dialog.hass = createMockHass({
+      states: {
+        [DEFAULT_AUTO_OFF_ENTITY]: makeEntity(DEFAULT_AUTO_OFF_ENTITY, "45", {
+          friendly_name: "Auto-off",
+          device_class: "duration",
+          unit_of_measurement: "min",
+        }),
+      },
+    });
+    await dialog.updateComplete;
+
+    expect(
+      dialog.shadowRoot!.querySelector(".sensor-row .sensor-value")?.textContent
+    ).toBe("45 min");
   });
 
   it("strips trailing decimal zeros from current sensor value in the popup", async () => {

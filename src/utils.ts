@@ -23,6 +23,15 @@ export function formatDigital(remaining: number | null): string {
     .join(":");
 }
 
+export function formatHHMM(remaining: number | null): string {
+  if (remaining === null) return "00:00";
+  const hours = Math.floor(remaining / 3600);
+  const minutes = Math.floor((remaining % 3600) / 60);
+  return [hours, minutes]
+    .map((value) => String(value).padStart(2, "0"))
+    .join(":");
+}
+
 // Localized short unit ("15 min", "45 sec"), following the Home Assistant
 // locale so the label reads correctly in any language.
 export function formatUnit(
@@ -83,9 +92,26 @@ export function formatShutdownTime(
   return stateObj.state;
 }
 
+function durationToSeconds(value: number, unit?: string): number {
+  switch (unit) {
+    case "d":
+      return value * 86400;
+    case "h":
+      return value * 3600;
+    case "s":
+      return value;
+    case "ms":
+      return value / 1000;
+    case "min":
+    default:
+      return value * 60;
+  }
+}
+
 export function formatAutoOff(
   hass: HomeAssistant,
-  entityId?: string
+  entityId?: string,
+  format?: string
 ): string | null {
   if (!entityId) return null;
   const stateObj = hass?.states?.[entityId];
@@ -99,7 +125,19 @@ export function formatAutoOff(
   }
   const numericValue = Number(stateObj.state);
   if (!Number.isFinite(numericValue)) return null;
-  return formatUnit(numericValue, "minute", hass);
+  const seconds = Math.max(
+    0,
+    Math.round(
+      durationToSeconds(numericValue, stateObj.attributes?.unit_of_measurement)
+    )
+  );
+  if (format === "hh:mm") {
+    return formatHHMM(seconds);
+  }
+  if (format === "minutes") {
+    return formatUnit(Math.round(seconds / 60), "minute", hass);
+  }
+  return formatShort(seconds, hass);
 }
 
 export function trimTrailingDecimalZeros(value: string): string {

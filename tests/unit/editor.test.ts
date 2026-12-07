@@ -37,7 +37,7 @@ describe("SwitcherBoilerCardEditor", () => {
     return editor;
   }
 
-  it("setConfig defaults shutdown_time_format to short and normalizes timer_values", () => {
+  it("setConfig defaults shutdown_time_format and auto_off_time_format to short and normalizes timer_values", () => {
     const editor = new SwitcherBoilerCardEditor();
     editor.setConfig({
       type: "custom:switcher-boiler-card",
@@ -46,6 +46,7 @@ describe("SwitcherBoilerCardEditor", () => {
     });
 
     expect(editor._config.shutdown_time_format).toBe("short");
+    expect(editor._config.auto_off_time_format).toBe("short");
     expect(editor._config.show_buttons).toBe(true);
     expect(editor._config.timer_values).toEqual(["15", "30", "60"]);
   });
@@ -56,10 +57,12 @@ describe("SwitcherBoilerCardEditor", () => {
       type: "custom:switcher-boiler-card",
       entity: "switch.switcher_boiler",
       shutdown_time_format: "hh:mm:ss",
+      auto_off_time_format: "hh:mm",
       show_buttons: false,
     });
 
     expect(editor._config.shutdown_time_format).toBe("hh:mm:ss");
+    expect(editor._config.auto_off_time_format).toBe("hh:mm");
     expect(editor._config.show_buttons).toBe(false);
     expect(editor._config.timer_values).toEqual(["15", "30", "45", "60"]);
   });
@@ -158,6 +161,7 @@ describe("SwitcherBoilerCardEditor", () => {
 
     const withSensors = contentForm.schema.map((f) => f.name);
     expect(withSensors).toContain("shutdown_time_format");
+    expect(withSensors).not.toContain("auto_off_time_format");
     expect(withSensors).toContain("temp_resolution");
     expect(withSensors).toContain("color_thresholds");
     expect(withSensors).toContain("on_state_content");
@@ -192,6 +196,17 @@ describe("SwitcherBoilerCardEditor", () => {
     );
     await editor.updateComplete;
     expect(contentForm.schema.some((f) => f.type === "grid")).toBe(true);
+
+    // Populate only auto_off (without shutdown_time) -> auto_off_time_format appears, shutdown_time_format does not
+    editor.setConfig(
+      createMockConfig({
+        auto_off: DEFAULT_AUTO_OFF_ENTITY,
+      })
+    );
+    await editor.updateComplete;
+    const withAutoOffOnly = contentForm.schema.map((f) => f.name);
+    expect(withAutoOffOnly).toContain("auto_off_time_format");
+    expect(withAutoOffOnly).not.toContain("shutdown_time_format");
   });
 
   it("prunes cleared sensors from on_state_content and off_state_content on value-changed", async () => {
@@ -263,6 +278,9 @@ describe("SwitcherBoilerCardEditor", () => {
     );
     expect(editor._computeLabelCallback({ name: "shutdown_time_format" })).toBe(
       "Shutdown time format (Optional)"
+    );
+    expect(editor._computeLabelCallback({ name: "auto_off_time_format" })).toBe(
+      "Auto-off time format (Optional)"
     );
     expect(editor._computeLabelCallback({ name: "auto_off" })).toBe(
       "Auto-off (Optional)"
