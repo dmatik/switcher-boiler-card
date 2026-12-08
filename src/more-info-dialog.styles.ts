@@ -182,7 +182,7 @@ export default css`
     unicode-bidi: isolate;
     border-radius: var(--ha-border-radius-md, 8px);
     color: #ffffff;
-    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.28);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
     transition: opacity 150ms ease-in-out;
   }
 
@@ -193,6 +193,7 @@ export default css`
   .boiler-temp-button:focus-visible {
     outline: 2px solid #ffffff;
     outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.45);
   }
 
   .boiler-temp-value {
@@ -347,9 +348,16 @@ export default css`
     line-height: 1;
   }
 
+  @media (max-height: 620px) {
+    .boiler-tank {
+      width: 132px;
+      height: 180px;
+    }
+  }
+
   @media (max-width: 870px), (max-height: 500px) {
     .dialog-content {
-      height: 100%;
+      min-height: 100%;
       padding-bottom: max(56px, calc(48px + env(safe-area-inset-bottom, 0px)));
     }
   }

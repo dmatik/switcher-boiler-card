@@ -810,4 +810,64 @@ describe("SwitcherBoilerCardEditor", () => {
       expect(events[0].config.shutdown_time).toBeUndefined();
     });
   });
+
+  describe("MEDIUM severity hardening", () => {
+    it("constrains threshold slider bounds and clamps overlapping cold/hot thresholds", async () => {
+      const editor = await mountEditor({
+        icon_sensor: "sensor.boiler_temp",
+        color_thresholds: true,
+        cold_threshold: 20,
+        hot_threshold: 50,
+      });
+
+      const schema = editor._getContentSchema();
+      const grid = schema.find((s) => s.type === "grid") as {
+        schema: Array<{ name: string; selector: { number: { min: number; max: number } } }>;
+      };
+      expect(grid.schema[0].selector.number.max).toBe(49);
+      expect(grid.schema[1].selector.number.min).toBe(21);
+
+      const events: Array<{ config: Record<string, unknown> }> = [];
+      editor.addEventListener("config-changed", (e: Event) => {
+        events.push((e as CustomEvent).detail);
+      });
+
+      // Dragging cold_threshold >= hot_threshold clamps cold_threshold below hot_threshold
+      editor._valueChanged(
+        new CustomEvent("value-changed", {
+          detail: {
+            value: {
+              ...editor._config,
+              cold_threshold: 60,
+              hot_threshold: 50,
+            },
+          },
+        })
+      );
+      expect(events[0].config.cold_threshold).toBe(49);
+      expect(events[0].config.hot_threshold).toBe(50);
+
+      // Dragging hot_threshold <= cold_threshold clamps hot_threshold above cold_threshold
+      editor._valueChanged(
+        new CustomEvent("value-changed", {
+          detail: {
+            value: {
+              ...editor._config,
+              cold_threshold: 49,
+              hot_threshold: 30,
+            },
+          },
+        })
+      );
+      expect(events[1].config.cold_threshold).toBe(49);
+      expect(events[1].config.hot_threshold).toBe(50);
+    });
+
+    it("rejects booleans and arrays in editor timer_values normalization", async () => {
+      const editor = await mountEditor({
+        timer_values: [true, false, null, [30]] as unknown as string[],
+      });
+      expect(editor._config.timer_values).toEqual(["15", "30", "45", "60"]);
+    });
+  });
 });

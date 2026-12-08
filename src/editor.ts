@@ -5,8 +5,11 @@ import { localizeField, type LocalizeKey, withOptional } from "./localize";
 import type { HomeAssistant, LovelaceCardConfig } from "./types";
 import {
   AUTO_SENSOR_FIELDS,
+  DEFAULT_COLD_THRESHOLD,
+  DEFAULT_HOT_THRESHOLD,
   DEFAULT_STATE_CONTENT,
   discoverRelatedBoilerSensors,
+  getNormalizedTimerValues,
 } from "./utils";
 
 const STATE_CONTENT_FIELDS: Array<{
@@ -60,24 +63,10 @@ export class SwitcherBoilerCardEditor extends LitElement {
         validKeys
       ),
       show_buttons: config.show_buttons ?? true,
-      cold_threshold: config.cold_threshold ?? 20,
-      hot_threshold: config.hot_threshold ?? 50,
+      cold_threshold: config.cold_threshold ?? DEFAULT_COLD_THRESHOLD,
+      hot_threshold: config.hot_threshold ?? DEFAULT_HOT_THRESHOLD,
       temp_resolution: config.temp_resolution ?? 1,
-      timer_values: [
-        ...new Set(
-          (Array.isArray(config.timer_values)
-            ? config.timer_values
-            : ["15", "30", "45", "60"]
-          )
-            .map(Number) // Convert all values to numbers
-            .filter(
-              (value: number) =>
-                Number.isInteger(value) && value >= 1 && value <= 150
-            ) // Keep only integers in the range of 1 and 150
-            .sort((a: number, b: number) => a - b) // Sort numerically
-            .map(String) // Convert back to strings
-        ),
-      ],
+      timer_values: getNormalizedTimerValues(config.timer_values),
     };
   }
 
@@ -222,6 +211,10 @@ export class SwitcherBoilerCardEditor extends LitElement {
     if (this._config.icon_sensor) {
       schema.push({ name: "color_thresholds", selector: { boolean: {} } });
       if (this._config.color_thresholds) {
+        const cold = Number(
+          this._config.cold_threshold ?? DEFAULT_COLD_THRESHOLD
+        );
+        const hot = Number(this._config.hot_threshold ?? DEFAULT_HOT_THRESHOLD);
         schema.push({
           type: "grid",
           name: "",
@@ -229,13 +222,23 @@ export class SwitcherBoilerCardEditor extends LitElement {
             {
               name: "cold_threshold",
               selector: {
-                number: { min: 10, max: 80, step: 1, mode: "slider" },
+                number: {
+                  min: 10,
+                  max: Math.max(10, Math.min(80, hot - 1)),
+                  step: 1,
+                  mode: "slider",
+                },
               },
             },
             {
               name: "hot_threshold",
               selector: {
-                number: { min: 10, max: 80, step: 1, mode: "slider" },
+                number: {
+                  min: Math.min(80, Math.max(10, cold + 1)),
+                  max: 80,
+                  step: 1,
+                  mode: "slider",
+                },
               },
             },
           ],
@@ -409,6 +412,28 @@ export class SwitcherBoilerCardEditor extends LitElement {
       nextConfig.off_state_content,
       validKeys
     );
+
+    const prevCold = Number(
+      this._config?.cold_threshold ?? DEFAULT_COLD_THRESHOLD
+    );
+    const prevHot = Number(
+      this._config?.hot_threshold ?? DEFAULT_HOT_THRESHOLD
+    );
+    const nextCold = Number(
+      nextConfig.cold_threshold ?? DEFAULT_COLD_THRESHOLD
+    );
+    const nextHot = Number(nextConfig.hot_threshold ?? DEFAULT_HOT_THRESHOLD);
+    if (
+      Number.isFinite(nextCold) &&
+      Number.isFinite(nextHot) &&
+      nextCold >= nextHot
+    ) {
+      if (nextCold !== prevCold && nextHot === prevHot) {
+        nextConfig.cold_threshold = Math.max(10, nextHot - 1);
+      } else {
+        nextConfig.hot_threshold = Math.min(80, nextCold + 1);
+      }
+    }
 
     this._config = { ...nextConfig };
     fireEvent(this, "config-changed", { config: nextConfig });

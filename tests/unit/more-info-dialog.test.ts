@@ -370,6 +370,7 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     expect(callService).toHaveBeenCalledWith("homeassistant", "toggle", {
       entity_id: DEFAULT_ENTITY_ID,
     });
+    await Promise.resolve();
 
     (buttons[1] as HTMLElement).click();
     expect(callService).toHaveBeenCalledWith(
@@ -615,5 +616,83 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
 
     expect(dialog.shadowRoot!.querySelector(".boiler-temp-button")).toBeNull();
     expect(dialog.shadowRoot!.querySelector(".sensors-grid")).not.toBeNull();
+  });
+
+  it("ignores bubbling closed events from child elements", async () => {
+    const dialog = await mountDialog();
+    let closedCount = 0;
+    dialog.addEventListener("switcher-dialog-closed", () => {
+      closedCount += 1;
+    });
+
+    const hostDialog = dialog.shadowRoot!.querySelector("ha-adaptive-dialog, ha-dialog")!;
+    const child = document.createElement("div");
+    hostDialog.appendChild(child);
+
+    child.dispatchEvent(new CustomEvent("closed", { bubbles: true }));
+    expect(closedCount).toBe(0);
+
+    hostDialog.dispatchEvent(new CustomEvent("closed", { bubbles: true }));
+    expect(closedCount).toBe(1);
+  });
+
+  it("deduplicates concurrent service calls in the popup while pending", async () => {
+    let resolveFn!: () => void;
+    const callService = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveFn = resolve;
+        })
+    );
+    const dialog = await mountDialog({}, { callService });
+    const buttons = dialog.shadowRoot!.querySelectorAll(
+      "ha-control-button"
+    ) as NodeListOf<HTMLElement>;
+
+    buttons[0].click();
+    buttons[0].click();
+    buttons[1].click();
+    expect(callService).toHaveBeenCalledTimes(1);
+
+    resolveFn();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    buttons[1].click();
+    expect(callService).toHaveBeenCalledTimes(2);
+  });
+
+  it("preserves locale thousands separators while stripping trailing decimal zeros", async () => {
+    const cases: Array<[string, string]> = [
+      ["1,000 mA", "1,000 mA"],
+      ["1.000 mA", "1.000 mA"],
+      ["1.000,50 mA", "1.000,5 mA"],
+      ["1,000.50 mA", "1,000.5 mA"],
+      ["1.000,00 mA", "1.000 mA"],
+      ["11.20 A", "11.2 A"],
+      ["11.00 A", "11 A"],
+    ];
+
+    for (const [formatted, expected] of cases) {
+      const dialog = await mountDialog(
+        { current: DEFAULT_CURRENT_ENTITY },
+        {
+          states: {
+            [DEFAULT_CURRENT_ENTITY]: makeEntity(DEFAULT_CURRENT_ENTITY, "1000", {
+              unit_of_measurement: "mA",
+            }),
+          },
+        }
+      );
+      dialog.hass = {
+        ...dialog.hass,
+        formatEntityState: () => formatted,
+      };
+      await dialog.updateComplete;
+      expect(
+        dialog.shadowRoot!.querySelector(".sensor-chip .sensor-chip-value")?.textContent
+      ).toBe(expected);
+      dialog.remove();
+    }
   });
 });

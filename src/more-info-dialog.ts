@@ -14,6 +14,7 @@ import { localizeField, localizeTimerAction, type LocalizeKey } from "./localize
 import styles from "./more-info-dialog.styles";
 import type { HomeAssistant, LovelaceCardConfig } from "./types";
 import {
+  callBoilerServiceOnce,
   COLD_THRESHOLD_COLOR,
   computeThresholdColor,
   computeTileColor,
@@ -84,7 +85,6 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
 
   @state() private _bubbling = false;
 
-  private _pendingServices = new Set<string>();
   private _wasHeating: boolean | null = null;
   private _bubbleTimer?: number;
 
@@ -537,7 +537,8 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
     );
   }
 
-  private _handleClosed(): void {
+  private _handleClosed(event: Event): void {
+    if (event.target !== event.currentTarget) return;
     this.dispatchEvent(
       new CustomEvent("switcher-dialog-closed", {
         bubbles: true,
@@ -575,16 +576,7 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
     service: string,
     serviceData: Record<string, unknown>
   ): void {
-    const key = `${domain}.${service}`;
-    if (this._pendingServices.has(key)) return;
-    const result = this.hass.callService(domain, service, serviceData) as unknown;
-    if (result && typeof (result as Promise<unknown>).then === "function") {
-      this._pendingServices.add(key);
-      const clear = () => {
-        this._pendingServices.delete(key);
-      };
-      (result as Promise<unknown>).then(clear, clear);
-    }
+    callBoilerServiceOnce(this.hass, domain, service, serviceData);
   }
 
   private _toggleBoiler(event: MouseEvent): void {
