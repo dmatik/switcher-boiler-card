@@ -11,6 +11,7 @@ import {
   DEFAULT_STATE_CONTENT,
   discoverRelatedBoilerSensors,
   getNormalizedTimerValues,
+  parseFiniteNumber,
 } from "./utils";
 
 const STATE_CONTENT_FIELDS: Array<{
@@ -51,11 +52,7 @@ const SENSORS_SCHEMA = [
 const BUTTONS_SCHEMA = [{ name: "show_buttons", selector: { boolean: {} } }];
 
 function coerceNumberOrDefault(value: unknown, defaultValue: number): number {
-  if (value === undefined || value === null || value === "") {
-    return defaultValue;
-  }
-  const num = Number(value);
-  return Number.isFinite(num) ? num : defaultValue;
+  return parseFiniteNumber(value) ?? defaultValue;
 }
 
 const fireEvent = (

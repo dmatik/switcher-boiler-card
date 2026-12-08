@@ -945,6 +945,17 @@ describe("SwitcherBoilerCardEditor", () => {
       await editor.updateComplete;
       expect(checkbox15.checked).toBe(true);
       expect(checkbox30.checked).toBe(true);
+
+      // Whitespace-only, boolean, and array threshold values fall back to defaults
+      editor.setConfig({
+        entity: "switch.switcher_boiler",
+        cold_threshold: "   " as unknown as number,
+        hot_threshold: false as unknown as number,
+        temp_resolution: [] as unknown as number,
+      });
+      expect(editor._config.cold_threshold).toBe(20);
+      expect(editor._config.hot_threshold).toBe(50);
+      expect(editor._config.temp_resolution).toBe(1);
     });
   });
 });
