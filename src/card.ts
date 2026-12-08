@@ -11,7 +11,10 @@ import {
 } from "./ha-tile-loader";
 import { localizeField, localizeTimerAction } from "./localize";
 import {
+  computeThresholdColor,
   computeTileColor,
+  DEFAULT_COLD_THRESHOLD,
+  DEFAULT_HOT_THRESHOLD,
   DEFAULT_STATE_CONTENT,
   discoverRelatedBoilerSensors,
   formatAutoOff,
@@ -103,20 +106,6 @@ export class SwitcherBoilerCard extends LitElement {
       window.clearInterval(this._tickInterval);
       this._tickInterval = undefined;
     }
-  }
-
-  private _computeThresholdColor(
-    value: number,
-    coldThreshold: number,
-    hotThreshold: number
-  ): string {
-    if (value <= coldThreshold) {
-      return "var(--blue-color, #2196f3)";
-    }
-    if (value <= hotThreshold) {
-      return "var(--orange-color, #ff6f22)";
-    }
-    return "var(--red-color, #f44336)";
   }
 
   private _formatSwitchState(isOn: boolean): string {
@@ -326,8 +315,8 @@ export class SwitcherBoilerCard extends LitElement {
     }
 
     const useColorThresholds: boolean = this.config.color_thresholds === true;
-    const coldThreshold: number = this.config.cold_threshold ?? 20;
-    const hotThreshold: number = this.config.hot_threshold ?? 50;
+    const coldThreshold: number = this.config.cold_threshold ?? DEFAULT_COLD_THRESHOLD;
+    const hotThreshold: number = this.config.hot_threshold ?? DEFAULT_HOT_THRESHOLD;
     const tempResolution: number = this.config.temp_resolution ?? 1;
 
     const friendlyName =
@@ -357,7 +346,7 @@ export class SwitcherBoilerCard extends LitElement {
     const iconStyle =
       useColorThresholds && isIconSensor
         ? {
-            "--tile-icon-color": this._computeThresholdColor(
+            "--tile-icon-color": computeThresholdColor(
               iconSensorValue,
               coldThreshold,
               hotThreshold

@@ -45,29 +45,6 @@ export default css`
     margin: 0;
   }
 
-  .state-temp-button {
-    background: transparent;
-    border: none;
-    padding: 0;
-    margin: 0;
-    font: inherit;
-    color: inherit;
-    cursor: pointer;
-    direction: ltr;
-    unicode-bidi: isolate;
-    border-radius: var(--ha-border-radius-sm, 4px);
-    transition: opacity 150ms ease-in-out;
-  }
-
-  .state-temp-button:hover {
-    opacity: 0.75;
-  }
-
-  .state-temp-button:focus-visible {
-    outline: 2px solid var(--primary-color);
-    outline-offset: 2px;
-  }
-
   .state-last-changed {
     font-family: var(--ha-font-family-body, "Roboto", sans-serif);
     font-size: var(--ha-font-size-l, 16px);
@@ -76,77 +53,224 @@ export default css`
     margin: 0;
   }
 
-  /* Populated sensors list centered between state header and bottom controls */
-  .sensors-list {
+  /* Cover-style boiler tank visual */
+  .boiler-visual {
     display: flex;
-    flex-direction: column;
-    list-style: none;
+    justify-content: center;
+    align-items: center;
     margin: auto 0;
-    padding: 0;
-    gap: 4px;
   }
 
-  .sensor-item {
+  .boiler-frame {
+    padding: 12px;
+    border-radius: 32px;
+    background-color: var(
+      --ha-color-fill-neutral-quiet-resting,
+      rgba(var(--rgb-primary-text-color, 0, 0, 0), 0.06)
+    );
+  }
+
+  .boiler-tank {
+    position: relative;
+    width: 164px;
+    height: 224px;
+    border-radius: 22px;
+    overflow: hidden;
+    background-color: var(--card-background-color, #ffffff);
+    box-shadow: inset 0 0 0 1px
+      rgba(var(--rgb-primary-text-color, 0, 0, 0), 0.06);
+  }
+
+  .boiler-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .boiler-water-back {
+    fill: var(--boiler-water-color, var(--blue-color, #2196f3));
+    opacity: 0.45;
+    transition: fill 300ms ease;
+  }
+
+  .boiler-water {
+    fill: var(--boiler-water-color, var(--blue-color, #2196f3));
+    transition: fill 300ms ease;
+  }
+
+  .boiler-heater-shadow {
+    stroke: rgba(0, 0, 0, 0.22);
+  }
+
+  .boiler-heater-coil {
+    stroke: rgba(255, 255, 255, 0.55);
+    transition: stroke 250ms ease, filter 250ms ease;
+  }
+
+  .boiler-heater-base {
+    fill: rgba(255, 255, 255, 0.45);
+    transition: fill 250ms ease;
+  }
+
+  .boiler-heater.heating .boiler-heater-coil {
+    stroke: var(--state-light-active-color, var(--amber-color, #ffc107));
+    filter: drop-shadow(
+      0 0 8px var(--state-light-active-color, var(--amber-color, #ffc107))
+    );
+  }
+
+  .boiler-heater.heating .boiler-heater-base {
+    fill: var(--state-light-active-color, var(--amber-color, #ffc107));
+  }
+
+  .boiler-temp-button {
+    position: absolute;
+    left: 50%;
+    top: 47%;
+    transform: translate(-50%, -50%);
+    display: inline-flex;
+    align-items: flex-start;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    padding: 6px 10px;
+    margin: 0;
+    cursor: pointer;
+    direction: ltr;
+    unicode-bidi: isolate;
+    border-radius: var(--ha-border-radius-md, 8px);
+    color: #ffffff;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.28);
+    transition: opacity 150ms ease-in-out;
+  }
+
+  .boiler-temp-button:hover {
+    opacity: 0.85;
+  }
+
+  .boiler-temp-button:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+  }
+
+  .boiler-temp-value {
+    font-family: var(--ha-font-family-body, "Roboto", sans-serif);
+    font-size: 34px;
+    font-weight: var(--ha-font-weight-normal, 400);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .boiler-temp-unit {
+    font-family: var(--ha-font-family-body, "Roboto", sans-serif);
+    font-size: 15px;
+    font-weight: var(--ha-font-weight-normal, 400);
+    line-height: 1;
+    margin-top: 2px;
+    margin-inline-start: 2px;
+    opacity: 0.92;
+  }
+
+  /* Climate-style sensor chips above bottom controls */
+  .sensors-grid {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: center;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    gap: 8px;
+  }
+
+  .sensor-chip-item {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 180px;
     margin: 0;
     padding: 0;
   }
 
-  .sensor-row {
+  .sensor-chip {
     display: flex;
     align-items: center;
-    gap: 16px;
-    min-height: 44px;
-    padding: 6px 8px;
-    border-radius: var(--ha-border-radius-md, 8px);
-    cursor: pointer;
-    transition: background-color 150ms ease-in-out;
-    background: transparent;
-    border: none;
+    gap: 8px;
     width: 100%;
+    min-height: 48px;
+    padding: 8px 10px;
+    border-radius: var(--ha-border-radius-lg, 14px);
+    background-color: var(
+      --ha-color-fill-neutral-quiet-resting,
+      rgba(var(--rgb-primary-text-color, 0, 0, 0), 0.05)
+    );
+    border: none;
+    cursor: pointer;
     text-align: start;
     font: inherit;
     color: var(--primary-text-color);
+    transition: background-color 150ms ease-in-out;
   }
 
-  .sensor-row:hover {
+  .sensor-chip:hover {
     background-color: var(
-      --ha-hover-background-color,
-      rgba(var(--rgb-primary-text-color, 0, 0, 0), 0.04)
+      --ha-color-fill-neutral-quiet-hover,
+      rgba(var(--rgb-primary-text-color, 0, 0, 0), 0.09)
     );
   }
 
-  .sensor-row:focus-visible {
+  .sensor-chip:focus-visible {
     outline: 2px solid var(--primary-color);
     outline-offset: -2px;
   }
 
-  .sensor-row ha-state-icon {
+  .sensor-chip-icon {
     flex: 0 0 auto;
+    --mdc-icon-size: 20px;
     color: var(--paper-item-icon-color, var(--secondary-text-color));
   }
 
-  .sensor-name {
-    flex: 1 1 auto;
+  .sensor-chip-info {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
+    flex: 1 1 auto;
+    gap: 2px;
+  }
+
+  .sensor-chip-label {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: var(--ha-font-size-m, 14px);
-    color: var(--primary-text-color);
+    font-size: var(--ha-font-size-xs, 11px);
+    line-height: 1.25;
+    color: var(--secondary-text-color);
   }
 
-  .sensor-value {
-    flex: 0 0 auto;
-    font-size: var(--ha-font-size-m, 14px);
+  .sensor-chip-value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--ha-font-size-s, 13px);
     font-weight: var(--ha-font-weight-medium, 500);
+    line-height: 1.25;
     font-variant-numeric: tabular-nums;
     color: var(--primary-text-color);
-    unicode-bidi: plaintext;
+    text-align: start;
+  }
+
+  @media (max-width: 870px) {
+    .sensors-grid[data-count="4"] {
+      flex-wrap: wrap;
+    }
+
+    .sensors-grid[data-count="4"] .sensor-chip-item {
+      flex: 0 1 calc(50% - 4px);
+      min-width: 136px;
+      max-width: 210px;
+    }
   }
 
   /* Controls section anchored at bottom, matching HA more-info controls */
   .controls-section {
-    margin-top: auto;
     padding-top: 4px;
   }
 
@@ -167,6 +291,7 @@ export default css`
   }
 
   ha-control-button:not(.timer-value) ha-icon {
+    --mdc-icon-size: 28px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -181,7 +306,7 @@ export default css`
   }
 
   ha-control-button.timer-value {
-    font-size: 18px;
+    font-size: 22px;
     font-weight: var(--ha-font-weight-medium, 500);
     line-height: 1;
   }

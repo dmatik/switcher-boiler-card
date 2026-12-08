@@ -6,6 +6,23 @@ import type {
 
 export const DEFAULT_TIMER_VALUES = ["15", "30", "45", "60"];
 export const DEFAULT_STATE_CONTENT = "state";
+export const DEFAULT_COLD_THRESHOLD = 20;
+export const DEFAULT_HOT_THRESHOLD = 50;
+export const COLD_THRESHOLD_COLOR = "var(--blue-color, #2196f3)";
+
+export function computeThresholdColor(
+  value: number,
+  coldThreshold = DEFAULT_COLD_THRESHOLD,
+  hotThreshold = DEFAULT_HOT_THRESHOLD
+): string {
+  if (value <= coldThreshold) {
+    return COLD_THRESHOLD_COLOR;
+  }
+  if (value <= hotThreshold) {
+    return "var(--orange-color, #ff6f22)";
+  }
+  return "var(--red-color, #f44336)";
+}
 
 export const AUTO_SENSOR_FIELDS = [
   "shutdown_time",

@@ -108,7 +108,7 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     ]);
   });
 
-  it("orders body sections as State Header -> Populated Sensors -> 3 Controls", async () => {
+  it("orders body sections as State Header -> Boiler Visual -> Populated Sensor Chips -> 3 Controls", async () => {
     const dialog = await mountDialog({
       power: DEFAULT_POWER_ENTITY,
       current: DEFAULT_CURRENT_ENTITY,
@@ -118,12 +118,13 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     const children = Array.from(content.children).map((el) => el.className);
     expect(children).toEqual([
       "state-header",
-      "sensors-list",
+      "boiler-visual",
+      "sensors-grid",
       "controls-section",
     ]);
   });
 
-  it("renders only populated sensors with HA formatting and opens sensor native more-info on click", async () => {
+  it("renders only populated sensor chips with HA formatting and opens sensor native more-info on click", async () => {
     const now = new Date("2026-01-01T12:00:00.000Z").getTime();
     const targetIso = new Date(now + 900 * 1000).toISOString(); // 15 min
 
@@ -153,19 +154,25 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
       { now }
     );
 
-    const rows = dialog.shadowRoot!.querySelectorAll(".sensor-row");
-    expect(rows).toHaveLength(3);
+    const chips = dialog.shadowRoot!.querySelectorAll(".sensor-chip");
+    expect(chips).toHaveLength(3);
 
-    const names = Array.from(rows).map(
-      (r) => r.querySelector(".sensor-name")!.textContent
+    const names = Array.from(chips).map(
+      (r) => r.querySelector(".sensor-chip-label")!.textContent
     );
-    const values = Array.from(rows).map(
-      (r) => r.querySelector(".sensor-value")!.textContent
+    const values = Array.from(chips).map(
+      (r) => r.querySelector(".sensor-chip-value")!.textContent
     );
 
     expect(dialog.shadowRoot!.querySelector(".state-value")!.textContent).toBe(
-      "On • 42.5°C"
+      "On"
     );
+    expect(
+      dialog.shadowRoot!.querySelector(".boiler-temp-value")!.textContent
+    ).toBe("42.5");
+    expect(
+      dialog.shadowRoot!.querySelector(".boiler-temp-unit")!.textContent
+    ).toBe("°C");
     expect(names).toEqual(["Shutdown time", "Auto-off", "Power"]);
     expect(values).toEqual(["15 min", "5:00", "2500W"]);
 
@@ -174,18 +181,106 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
       nativeEvents.push((e as CustomEvent).detail);
     });
 
-    (rows[2] as HTMLElement).click();
+    (chips[2] as HTMLElement).click();
     expect(nativeEvents).toEqual([{ entityId: DEFAULT_POWER_ENTITY }]);
 
-    // Clicking temperature in state header opens temperature sensor native more-info
+    // Clicking temperature inside boiler opens temperature sensor native more-info
     const tempBtn = dialog.shadowRoot!.querySelector(
-      ".state-temp-button"
+      ".boiler-temp-button"
     ) as HTMLElement;
     tempBtn.click();
     expect(nativeEvents).toEqual([
       { entityId: DEFAULT_POWER_ENTITY },
       { entityId: DEFAULT_TEMP_ENTITY },
     ]);
+  });
+
+  it("colors boiler water by temperature thresholds and falls back to cold color without temperature sensor", async () => {
+    const dialog = await mountDialog({
+      cold_threshold: 25,
+      hot_threshold: 55,
+    });
+
+    const boilerVisual = () =>
+      dialog.shadowRoot!.querySelector(".boiler-visual") as HTMLElement;
+
+    // No icon_sensor -> cold color, no center temperature readout
+    expect(boilerVisual().style.getPropertyValue("--boiler-water-color")).toBe(
+      "var(--blue-color, #2196f3)"
+    );
+    expect(dialog.shadowRoot!.querySelector(".boiler-temp-button")).toBeNull();
+
+    // Cold reading
+    dialog.config = createMockConfig({
+      icon_sensor: DEFAULT_TEMP_ENTITY,
+      cold_threshold: 25,
+      hot_threshold: 55,
+      temp_resolution: 0,
+    });
+    dialog.hass = createMockHass({
+      states: {
+        [DEFAULT_TEMP_ENTITY]: makeEntity(DEFAULT_TEMP_ENTITY, "20.4", {
+          unit_of_measurement: "°C",
+        }),
+      },
+    });
+    await dialog.updateComplete;
+    expect(boilerVisual().style.getPropertyValue("--boiler-water-color")).toBe(
+      "var(--blue-color, #2196f3)"
+    );
+    expect(
+      dialog.shadowRoot!.querySelector(".boiler-temp-value")?.textContent
+    ).toBe("20");
+
+    // Warm reading
+    dialog.hass = createMockHass({
+      states: {
+        [DEFAULT_TEMP_ENTITY]: makeEntity(DEFAULT_TEMP_ENTITY, "40", {
+          unit_of_measurement: "°C",
+        }),
+      },
+    });
+    await dialog.updateComplete;
+    expect(boilerVisual().style.getPropertyValue("--boiler-water-color")).toBe(
+      "var(--orange-color, #ff6f22)"
+    );
+
+    // Hot reading
+    dialog.hass = createMockHass({
+      states: {
+        [DEFAULT_TEMP_ENTITY]: makeEntity(DEFAULT_TEMP_ENTITY, "62.3", {
+          unit_of_measurement: "°C",
+        }),
+      },
+    });
+    await dialog.updateComplete;
+    expect(boilerVisual().style.getPropertyValue("--boiler-water-color")).toBe(
+      "var(--red-color, #f44336)"
+    );
+  });
+
+  it("activates heating element class only when boiler is on and available", async () => {
+    const dialog = await mountDialog();
+    const heater = () =>
+      dialog.shadowRoot!.querySelector(".boiler-heater") as SVGElement;
+
+    expect(heater().classList.contains("heating")).toBe(false);
+
+    dialog.hass = createMockHass({
+      states: {
+        [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on"),
+      },
+    });
+    await dialog.updateComplete;
+    expect(heater().classList.contains("heating")).toBe(true);
+
+    dialog.hass = createMockHass({
+      states: {
+        [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "unavailable"),
+      },
+    });
+    await dialog.updateComplete;
+    expect(heater().classList.contains("heating")).toBe(false);
   });
 
   it("renders 3 control buttons and triggers toggle, timer, and cycle events", async () => {
@@ -236,8 +331,8 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
       }
     );
 
-    const row = dialog.shadowRoot!.querySelector(".sensor-row")!;
-    expect(row.querySelector(".sensor-name")!.textContent).toBe("זרם");
+    const chip = dialog.shadowRoot!.querySelector(".sensor-chip")!;
+    expect(chip.querySelector(".sensor-chip-label")!.textContent).toBe("זרם");
   });
 
   it("uses Hebrew fallbacks for shutdown_time and auto_off even if HA falls back to English", async () => {
@@ -261,7 +356,7 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     );
 
     const names = Array.from(
-      dialog.shadowRoot!.querySelectorAll(".sensor-row .sensor-name")
+      dialog.shadowRoot!.querySelectorAll(".sensor-chip .sensor-chip-label")
     ).map((el) => el.textContent);
     expect(names).toEqual(["זמן כיבוי", "כיבוי אוטומטי"]);
   });
@@ -286,13 +381,13 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     expect(actionButtons).toHaveLength(1); // Only History
   });
 
-  it("renders sensor rows as buttons inside list items without role=listitem on button", async () => {
+  it("renders sensor chips as buttons inside list items without role=listitem on button", async () => {
     const dialog = await mountDialog({ power: DEFAULT_POWER_ENTITY });
-    const list = dialog.shadowRoot!.querySelector("ul.sensors-list");
+    const list = dialog.shadowRoot!.querySelector("ul.sensors-grid");
     expect(list).not.toBeNull();
-    const rowBtn = list!.querySelector("li.sensor-item > button.sensor-row");
-    expect(rowBtn).not.toBeNull();
-    expect(rowBtn!.getAttribute("role")).toBeNull();
+    const chipBtn = list!.querySelector("li.sensor-chip-item > button.sensor-chip");
+    expect(chipBtn).not.toBeNull();
+    expect(chipBtn!.getAttribute("role")).toBeNull();
   });
 
   it("disables controls and blocks service calls when entity is unavailable", async () => {
@@ -339,7 +434,7 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
       }
     );
 
-    const tempBtn = dialog.shadowRoot!.querySelector(".state-temp-button");
+    const tempBtn = dialog.shadowRoot!.querySelector(".boiler-temp-button");
     expect(tempBtn?.getAttribute("aria-label")).toBe("טמפרטורת דוד");
 
     const buttons = dialog.shadowRoot!.querySelectorAll(
@@ -367,7 +462,7 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     );
 
     expect(
-      dialog.shadowRoot!.querySelector(".sensor-row .sensor-value")?.textContent
+      dialog.shadowRoot!.querySelector(".sensor-chip .sensor-chip-value")?.textContent
     ).toBe("5:00");
 
     dialog.config = createMockConfig({
@@ -377,7 +472,7 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     await dialog.updateComplete;
 
     expect(
-      dialog.shadowRoot!.querySelector(".sensor-row .sensor-value")?.textContent
+      dialog.shadowRoot!.querySelector(".sensor-chip .sensor-chip-value")?.textContent
     ).toBe("05:00");
 
     dialog.config = createMockConfig({
@@ -387,7 +482,7 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     await dialog.updateComplete;
 
     expect(
-      dialog.shadowRoot!.querySelector(".sensor-row .sensor-value")?.textContent
+      dialog.shadowRoot!.querySelector(".sensor-chip .sensor-chip-value")?.textContent
     ).toBe("300 min");
 
     dialog.config = createMockConfig({
@@ -406,7 +501,7 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     await dialog.updateComplete;
 
     expect(
-      dialog.shadowRoot!.querySelector(".sensor-row .sensor-value")?.textContent
+      dialog.shadowRoot!.querySelector(".sensor-chip .sensor-chip-value")?.textContent
     ).toBe("45 min");
   });
 
@@ -431,7 +526,7 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     await dialog.updateComplete;
 
     expect(
-      dialog.shadowRoot!.querySelector(".sensor-row .sensor-value")?.textContent
+      dialog.shadowRoot!.querySelector(".sensor-chip .sensor-chip-value")?.textContent
     ).toBe("11.2 A");
   });
 });
