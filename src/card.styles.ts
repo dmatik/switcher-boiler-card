@@ -19,6 +19,7 @@ export default css`
   }
   ha-tile-icon {
     --tile-icon-color: var(--tile-color);
+    will-change: transform;
   }
 
   /* Matches core hui-card-features.ts & card-feature-styles.ts */
@@ -69,12 +70,10 @@ export default css`
 
   /* Optional numeric temperature text inside ha-tile-icon slot="icon" */
   .icon-sensor {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    height: 100%;
+    display: block;
     line-height: 1;
+    text-box-trim: trim-both;
+    text-box-edge: cap alphabetic;
     text-align: center;
     white-space: nowrap;
     direction: ltr;
