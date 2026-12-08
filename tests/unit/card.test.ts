@@ -104,8 +104,8 @@ describe("SwitcherBoilerCard", () => {
         auto_off_time_format: "short",
         current: "",
         power: "",
-        on_state_content: [],
-        off_state_content: [],
+        on_state_content: ["state"],
+        off_state_content: ["state"],
         cold_threshold: 20,
         hot_threshold: 50,
         temp_resolution: 1,
@@ -146,7 +146,7 @@ describe("SwitcherBoilerCard", () => {
       expect(warning!.textContent).toContain("Entity not found: switch.missing_boiler");
     });
 
-    it("renders OFF state with Off fallback when off_state_content is empty", async () => {
+    it("renders OFF state with Off fallback when off_state_content is omitted or empty", async () => {
       const card = await mountCard({
         power: DEFAULT_POWER_ENTITY,
         current: DEFAULT_CURRENT_ENTITY,
@@ -156,6 +156,66 @@ describe("SwitcherBoilerCard", () => {
       expect(haCard.classList.contains("active")).toBe(false);
       expect(card.shadowRoot!.querySelector("#name")!.textContent).toBe("Boiler");
       expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe("Off");
+
+      card.setConfig(
+        createMockConfig({
+          power: DEFAULT_POWER_ENTITY,
+          off_state_content: [],
+        })
+      );
+      await card.updateComplete;
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe("Off");
+    });
+
+    it("renders simple On/Off state when 'state' is included alone or combined with sensors", async () => {
+      const card = await mountCard(
+        {
+          power: DEFAULT_POWER_ENTITY,
+          auto_off: DEFAULT_AUTO_OFF_ENTITY,
+          on_state_content: ["state", "power"],
+          off_state_content: ["auto_off", "state"],
+        },
+        {
+          states: {
+            [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "off"),
+            [DEFAULT_AUTO_OFF_ENTITY]: makeEntity(DEFAULT_AUTO_OFF_ENTITY, "300", {
+              unit_of_measurement: "min",
+            }),
+            [DEFAULT_POWER_ENTITY]: makeEntity(DEFAULT_POWER_ENTITY, "2500", {
+              unit_of_measurement: "W",
+            }),
+          },
+        }
+      );
+
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe(
+        "5:00 • Off"
+      );
+
+      card.hass = createMockHass({
+        states: {
+          [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on"),
+          [DEFAULT_AUTO_OFF_ENTITY]: makeEntity(DEFAULT_AUTO_OFF_ENTITY, "300", {
+            unit_of_measurement: "min",
+          }),
+          [DEFAULT_POWER_ENTITY]: makeEntity(DEFAULT_POWER_ENTITY, "2500", {
+            unit_of_measurement: "W",
+          }),
+        },
+      });
+      await card.updateComplete;
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe(
+        "On • 2500W"
+      );
+
+      card.setConfig(
+        createMockConfig({
+          on_state_content: "state",
+          off_state_content: "state",
+        })
+      );
+      await card.updateComplete;
+      expect(card.shadowRoot!.querySelector("#state")!.textContent).toBe("On");
     });
 
     it("renders OFF state with ordered off_state_content items (auto_off, current, temperature)", async () => {

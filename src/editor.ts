@@ -3,7 +3,11 @@ import { property, state } from "lit/decorators.js";
 import styles from "./editor.styles";
 import { localizeField, type LocalizeKey, withOptional } from "./localize";
 import type { HomeAssistant, LovelaceCardConfig } from "./types";
-import { AUTO_SENSOR_FIELDS, discoverRelatedBoilerSensors } from "./utils";
+import {
+  AUTO_SENSOR_FIELDS,
+  DEFAULT_STATE_CONTENT,
+  discoverRelatedBoilerSensors,
+} from "./utils";
 
 const STATE_CONTENT_FIELDS: Array<{
   configKey: string;
@@ -41,11 +45,20 @@ export class SwitcherBoilerCardEditor extends LitElement {
   static styles = styles;
 
   setConfig(config: LovelaceCardConfig) {
+    const validKeys = new Set(this._getPopulatedStateContentKeys(config));
     this._config = {
       ...config,
       // The card renders `short` when the key is absent, so show that in the UI.
       shutdown_time_format: config.shutdown_time_format ?? "short",
       auto_off_time_format: config.auto_off_time_format ?? "short",
+      on_state_content: this._normalizeStateContent(
+        config.on_state_content,
+        validKeys
+      ),
+      off_state_content: this._normalizeStateContent(
+        config.off_state_content,
+        validKeys
+      ),
       show_buttons: config.show_buttons ?? true,
       cold_threshold: config.cold_threshold ?? 20,
       hot_threshold: config.hot_threshold ?? 50,
@@ -69,9 +82,31 @@ export class SwitcherBoilerCardEditor extends LitElement {
   }
 
   private _getPopulatedStateContentKeys(config: LovelaceCardConfig): string[] {
-    return STATE_CONTENT_FIELDS.filter(({ configKey }) =>
-      Boolean(config[configKey])
-    ).map(({ optionKey }) => optionKey);
+    return [
+      DEFAULT_STATE_CONTENT,
+      ...STATE_CONTENT_FIELDS.filter(({ configKey }) =>
+        Boolean(config[configKey])
+      ).map(({ optionKey }) => optionKey),
+    ];
+  }
+
+  private _normalizeStateContent(
+    rawValue: unknown,
+    validKeys: Set<string>
+  ): string[] {
+    const items = Array.isArray(rawValue)
+      ? rawValue
+      : typeof rawValue === "string" && rawValue
+        ? [rawValue]
+        : [];
+    const filtered = [
+      ...new Set(
+        items.filter(
+          (key): key is string => typeof key === "string" && validKeys.has(key)
+        )
+      ),
+    ];
+    return filtered.length > 0 ? filtered : [DEFAULT_STATE_CONTENT];
   }
 
   private _getEntitySchema() {
@@ -101,12 +136,27 @@ export class SwitcherBoilerCardEditor extends LitElement {
   }
 
   private _getContentSchema() {
-    const stateContentOptions = STATE_CONTENT_FIELDS.filter(({ configKey }) =>
-      Boolean(this._config[configKey])
-    ).map(({ optionKey }) => ({
-      value: optionKey,
-      label: localizeField(this.hass, optionKey),
-    }));
+    const stateContentOptions = [
+      {
+        value: DEFAULT_STATE_CONTENT,
+        label: localizeField(this.hass, DEFAULT_STATE_CONTENT),
+      },
+      ...STATE_CONTENT_FIELDS.filter(({ configKey }) =>
+        Boolean(this._config[configKey])
+      ).map(({ optionKey }) => ({
+        value: optionKey,
+        label: localizeField(this.hass, optionKey),
+      })),
+    ];
+
+    const stateContentSelector = {
+      select: {
+        multiple: true,
+        reorder: true,
+        mode: "dropdown",
+        options: stateContentOptions,
+      },
+    };
 
     const schema: Array<Record<string, any>> = [
       { name: "name", selector: { text: {} } },
@@ -125,7 +175,8 @@ export class SwitcherBoilerCardEditor extends LitElement {
           },
         },
       },
-      { name: "show_buttons", selector: { boolean: {} } },
+      { name: "on_state_content", selector: stateContentSelector },
+      { name: "off_state_content", selector: stateContentSelector },
     ];
 
     if (this._config.shutdown_time) {
@@ -196,22 +247,11 @@ export class SwitcherBoilerCardEditor extends LitElement {
       });
     }
 
-    if (stateContentOptions.length > 0) {
-      const stateContentSelector = {
-        select: {
-          multiple: true,
-          reorder: true,
-          mode: "dropdown",
-          options: stateContentOptions,
-        },
-      };
-      schema.push(
-        { name: "on_state_content", selector: stateContentSelector },
-        { name: "off_state_content", selector: stateContentSelector }
-      );
-    }
-
     return schema;
+  }
+
+  private _getButtonsSchema() {
+    return [{ name: "show_buttons", selector: { boolean: {} } }];
   }
 
   render() {
@@ -262,6 +302,14 @@ export class SwitcherBoilerCardEditor extends LitElement {
               @value-changed=${this._valueChanged}
             ></ha-form>
             ${this._renderTimerValues()}
+            <ha-form
+              class="show-buttons-form"
+              .hass=${this.hass}
+              .data=${this._config}
+              .schema=${this._getButtonsSchema()}
+              .computeLabel=${this._computeLabelCallback}
+              @value-changed=${this._valueChanged}
+            ></ha-form>
           </div>
         </ha-expansion-panel>
       </div>
@@ -353,17 +401,16 @@ export class SwitcherBoilerCardEditor extends LitElement {
 
     const validKeys = new Set(this._getPopulatedStateContentKeys(nextConfig));
 
-    if (Array.isArray(nextConfig.on_state_content)) {
-      nextConfig.on_state_content = nextConfig.on_state_content.filter(
-        (key: string) => validKeys.has(key)
-      );
-    }
-    if (Array.isArray(nextConfig.off_state_content)) {
-      nextConfig.off_state_content = nextConfig.off_state_content.filter(
-        (key: string) => validKeys.has(key)
-      );
-    }
+    nextConfig.on_state_content = this._normalizeStateContent(
+      nextConfig.on_state_content,
+      validKeys
+    );
+    nextConfig.off_state_content = this._normalizeStateContent(
+      nextConfig.off_state_content,
+      validKeys
+    );
 
+    this._config = { ...nextConfig };
     fireEvent(this, "config-changed", { config: nextConfig });
   };
 

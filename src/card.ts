@@ -12,6 +12,7 @@ import {
 import { localizeField, localizeTimerAction } from "./localize";
 import {
   computeTileColor,
+  DEFAULT_STATE_CONTENT,
   discoverRelatedBoilerSensors,
   formatAutoOff,
   formatSensorReading,
@@ -118,8 +119,20 @@ export class SwitcherBoilerCard extends LitElement {
     return "var(--red-color, #f44336)";
   }
 
-  private _formatStateContentItem(key: string): string | null {
+  private _formatSwitchState(isOn: boolean): string {
+    return (
+      this.hass.localize(
+        isOn
+          ? "component.switch.entity_component._.state.on"
+          : "component.switch.entity_component._.state.off"
+      ) || (isOn ? "on" : "off")
+    );
+  }
+
+  private _formatStateContentItem(key: string, isOn: boolean): string | null {
     switch (key) {
+      case DEFAULT_STATE_CONTENT:
+        return this._formatSwitchState(isOn);
       case "shutdown_time":
         return this.config.shutdown_time
           ? formatShutdownTime(this.hass, this.config, this._now) || null
@@ -170,17 +183,11 @@ export class SwitcherBoilerCard extends LitElement {
         : [];
 
     const parts = items
-      .map((item) => this._formatStateContentItem(item))
+      .map((item) => this._formatStateContentItem(item, isOn))
       .filter((value): value is string => Boolean(value));
 
     if (parts.length === 0) {
-      parts.push(
-        this.hass.localize(
-          isOn
-            ? "component.switch.entity_component._.state.on"
-            : "component.switch.entity_component._.state.off"
-        ) || (isOn ? "on" : "off")
-      );
+      parts.push(this._formatSwitchState(isOn));
     }
 
     return parts;
@@ -217,8 +224,8 @@ export class SwitcherBoilerCard extends LitElement {
       current: discovered.current ?? "",
       power: discovered.power ?? "",
       icon_sensor: "",
-      on_state_content: [],
-      off_state_content: [],
+      on_state_content: [DEFAULT_STATE_CONTENT],
+      off_state_content: [DEFAULT_STATE_CONTENT],
       color_thresholds: false,
       cold_threshold: 20,
       hot_threshold: 50,

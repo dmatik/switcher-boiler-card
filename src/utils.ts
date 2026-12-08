@@ -5,6 +5,7 @@ import type {
 } from "./types";
 
 export const DEFAULT_TIMER_VALUES = ["15", "30", "45", "60"];
+export const DEFAULT_STATE_CONTENT = "state";
 
 export const AUTO_SENSOR_FIELDS = [
   "shutdown_time",
