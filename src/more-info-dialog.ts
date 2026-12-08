@@ -263,13 +263,15 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
     const tempDisplay = this._getTemperatureDisplay();
     const coldThreshold = this.config.cold_threshold ?? DEFAULT_COLD_THRESHOLD;
     const hotThreshold = this.config.hot_threshold ?? DEFAULT_HOT_THRESHOLD;
-    const waterColor = tempDisplay
+    const thresholdColor = tempDisplay
       ? computeThresholdColor(
           tempDisplay.numericValue,
           coldThreshold,
           hotThreshold
         )
       : COLD_THRESHOLD_COLOR;
+    const accentColor =
+      thresholdColor !== COLD_THRESHOLD_COLOR ? thresholdColor : undefined;
     const isHeating = isOn && !isUnavailable;
     const timerDurationLabel = formatUnit(
       Number(this.timerValue),
@@ -292,10 +294,16 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
 
         <div
           class="boiler-visual"
-          style=${styleMap({ "--boiler-water-color": waterColor })}
+          style=${styleMap({
+            "--boiler-water-color": COLD_THRESHOLD_COLOR,
+            ...(accentColor ? { "--boiler-accent-color": accentColor } : {}),
+          })}
         >
           <div class="boiler-frame">
             <div class="boiler-tank">
+              ${accentColor
+                ? html`<div class="boiler-top-accent" aria-hidden="true"></div>`
+                : nothing}
               <svg
                 class="boiler-svg"
                 viewBox="18 0 164 230"

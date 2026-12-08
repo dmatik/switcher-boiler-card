@@ -82,6 +82,7 @@ export default css`
   }
 
   .boiler-svg {
+    position: relative;
     display: block;
     width: 100%;
     height: 100%;
@@ -90,12 +91,23 @@ export default css`
   .boiler-water-back {
     fill: var(--boiler-water-color, var(--blue-color, #2196f3));
     opacity: 0.45;
-    transition: fill 300ms ease;
   }
 
   .boiler-water {
     fill: var(--boiler-water-color, var(--blue-color, #2196f3));
-    transition: fill 300ms ease;
+  }
+
+  .boiler-top-accent {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 52px;
+    pointer-events: none;
+    background: linear-gradient(
+      to top,
+      color-mix(in srgb, var(--boiler-accent-color) 32%, transparent) 0%,
+      color-mix(in srgb, var(--boiler-accent-color) 10%, transparent) 55%,
+      transparent 100%
+    );
   }
 
   .boiler-bubble {
