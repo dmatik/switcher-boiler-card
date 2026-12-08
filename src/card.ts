@@ -26,6 +26,7 @@ import {
   getNextTimerValue,
   getNormalizedTimerValues,
   isValidTimerMinutes,
+  parseFiniteNumber,
   remainingSeconds,
 } from "./utils";
 
@@ -70,6 +71,7 @@ export class SwitcherBoilerCard extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._moreInfoOpen = false;
     this._stopTickTimer();
     this._cleanupMoreInfoWatcher?.();
   }
@@ -122,20 +124,26 @@ export class SwitcherBoilerCard extends LitElement {
     }
   }
 
-  private _formatSwitchState(isOn: boolean): string {
+  private _formatSwitchState(entityState: HassEntity, isOn: boolean): string {
     return (
+      this.hass.formatEntityState?.(entityState) ||
       this.hass.localize(
         isOn
           ? "component.switch.entity_component._.state.on"
           : "component.switch.entity_component._.state.off"
-      ) || (isOn ? "on" : "off")
+      ) ||
+      (isOn ? "On" : "Off")
     );
   }
 
-  private _formatStateContentItem(key: string, isOn: boolean): string | null {
+  private _formatStateContentItem(
+    key: string,
+    entityState: HassEntity,
+    isOn: boolean
+  ): string | null {
     switch (key) {
       case DEFAULT_STATE_CONTENT:
-        return this._formatSwitchState(isOn);
+        return this._formatSwitchState(entityState, isOn);
       case "shutdown_time":
         return this.config.shutdown_time
           ? formatShutdownTime(this.hass, this.config, this._now) || null
@@ -186,11 +194,11 @@ export class SwitcherBoilerCard extends LitElement {
         : [];
 
     const parts = items
-      .map((item) => this._formatStateContentItem(item, isOn))
+      .map((item) => this._formatStateContentItem(item, entityState, isOn))
       .filter((value): value is string => Boolean(value));
 
     if (parts.length === 0) {
-      parts.push(this._formatSwitchState(isOn));
+      parts.push(this._formatSwitchState(entityState, isOn));
     }
 
     return parts;
@@ -241,14 +249,15 @@ export class SwitcherBoilerCard extends LitElement {
   }
 
   private _parseThreshold(value: unknown, defaultValue: number): number {
-    if (value === undefined || value === null || value === "") {
+    if (
+      value === undefined ||
+      value === null ||
+      (typeof value === "string" && value.trim() === "")
+    ) {
       return defaultValue;
     }
-    if (typeof value === "boolean") {
-      throw new Error("Threshold must be a finite number");
-    }
-    const parsed = Number(value);
-    if (!Number.isFinite(parsed)) {
+    const parsed = parseFiniteNumber(value);
+    if (parsed === null) {
       throw new Error("Threshold must be a finite number");
     }
     return parsed;
@@ -267,18 +276,14 @@ export class SwitcherBoilerCard extends LitElement {
 
     let tempResolution = 1;
     const rawResolution = config.temp_resolution;
-    if (
-      rawResolution !== undefined &&
-      rawResolution !== null &&
-      rawResolution !== ""
-    ) {
-      if (typeof rawResolution === "boolean") {
-        throw new Error(
-          "Temperature Resolution must be a number and only 0, 1, or 2"
-        );
-      }
-      const parsedResolution = Number(rawResolution);
+    const isBlankResolution =
+      rawResolution === undefined ||
+      rawResolution === null ||
+      (typeof rawResolution === "string" && rawResolution.trim() === "");
+    if (!isBlankResolution) {
+      const parsedResolution = parseFiniteNumber(rawResolution);
       if (
+        parsedResolution === null ||
         !Number.isInteger(parsedResolution) ||
         ![0, 1, 2].includes(parsedResolution)
       ) {
@@ -293,28 +298,24 @@ export class SwitcherBoilerCard extends LitElement {
     if (
       config.cold_threshold !== undefined &&
       config.cold_threshold !== null &&
-      config.cold_threshold !== ""
+      !(typeof config.cold_threshold === "string" && config.cold_threshold.trim() === "")
     ) {
       normalizedConfig.cold_threshold = coldThreshold;
-    } else if (config.cold_threshold === "") {
+    } else if (typeof config.cold_threshold === "string" && config.cold_threshold.trim() === "") {
       normalizedConfig.cold_threshold = DEFAULT_COLD_THRESHOLD;
     }
     if (
       config.hot_threshold !== undefined &&
       config.hot_threshold !== null &&
-      config.hot_threshold !== ""
+      !(typeof config.hot_threshold === "string" && config.hot_threshold.trim() === "")
     ) {
       normalizedConfig.hot_threshold = hotThreshold;
-    } else if (config.hot_threshold === "") {
+    } else if (typeof config.hot_threshold === "string" && config.hot_threshold.trim() === "") {
       normalizedConfig.hot_threshold = DEFAULT_HOT_THRESHOLD;
     }
-    if (
-      rawResolution !== undefined &&
-      rawResolution !== null &&
-      rawResolution !== ""
-    ) {
+    if (!isBlankResolution) {
       normalizedConfig.temp_resolution = tempResolution;
-    } else if (rawResolution === "") {
+    } else if (typeof rawResolution === "string" && rawResolution.trim() === "") {
       normalizedConfig.temp_resolution = 1;
     }
 
@@ -614,8 +615,16 @@ export class SwitcherBoilerCard extends LitElement {
     };
 
     const onDialogClosed = (ev: Event) => {
-      if (ev.type === "closed" && observedEl && ev.target !== observedEl) {
-        return;
+      if (ev.type === "closed" && observedEl) {
+        const origin = ev.composedPath()[0];
+        const isDialogShell =
+          origin === observedEl ||
+          (origin instanceof HTMLElement &&
+            (origin.localName === "ha-adaptive-dialog" ||
+              origin.localName === "ha-dialog"));
+        if (!isDialogShell) {
+          return;
+        }
       }
       if (cancelled || !this.isConnected) {
         cleanup();
@@ -627,7 +636,8 @@ export class SwitcherBoilerCard extends LitElement {
       }
     };
 
-    const attachIfReady = (attemptsLeft: number) => {
+    const deadline = performance.now() + 2000;
+    const attachIfReady = () => {
       if (cancelled || !this.isConnected) {
         cleanup();
         return;
@@ -642,15 +652,15 @@ export class SwitcherBoilerCard extends LitElement {
         dialog.addEventListener("dialog-closed", onDialogClosed);
         return;
       }
-      if (attemptsLeft > 0) {
-        rafId = requestAnimationFrame(() => attachIfReady(attemptsLeft - 1));
+      if (performance.now() < deadline) {
+        rafId = requestAnimationFrame(attachIfReady);
       } else {
         cleanup();
       }
     };
 
     this._cleanupMoreInfoWatcher = cleanup;
-    attachIfReady(30);
+    attachIfReady();
   }
 
   private _handleDialogTimerCycle(event: Event): void {
@@ -702,6 +712,10 @@ export class SwitcherBoilerCard extends LitElement {
   private _cycleTimerValue(event: MouseEvent): void {
     event.stopPropagation();
     event.preventDefault();
+
+    if (this._isEntityUnavailable(getEntityState(this.hass, this.config?.entity))) {
+      return;
+    }
 
     this.timerValue = getNextTimerValue(
       this.timerValue,

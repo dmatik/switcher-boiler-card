@@ -97,6 +97,10 @@ export default css`
     fill: var(--boiler-water-color, var(--blue-color, #2196f3));
   }
 
+  .boiler-visual.unavailable .boiler-tank {
+    opacity: 0.65;
+  }
+
   .boiler-top-accent {
     position: absolute;
     inset: 0 0 auto 0;

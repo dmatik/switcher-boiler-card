@@ -1524,7 +1524,11 @@ describe("SwitcherBoilerCard", () => {
       }
     });
 
-    it("cleanly stops retrying when ha-more-info-dialog is missing after 30 frames", async () => {
+    it("cleanly stops retrying when ha-more-info-dialog is missing after 2000ms", async () => {
+      let nowMs = 1000;
+      const perfSpy = vi
+        .spyOn(performance, "now")
+        .mockImplementation(() => nowMs);
       let nextFrame: FrameRequestCallback | undefined;
       const rafSpy = vi
         .spyOn(window, "requestAnimationFrame")
@@ -1552,15 +1556,16 @@ describe("SwitcherBoilerCard", () => {
         );
         await Promise.resolve();
 
-        for (let i = 0; i < 31 && nextFrame; i++) {
-          const cb = nextFrame;
-          nextFrame = undefined;
-          cb(i * 16);
-        }
+        expect(nextFrame).toBeDefined();
+        nowMs = 3001;
+        const cb = nextFrame!;
+        nextFrame = undefined;
+        cb(nowMs);
 
         expect(card["_cleanupMoreInfoWatcher"]).toBeUndefined();
       } finally {
         rafSpy.mockRestore();
+        perfSpy.mockRestore();
       }
     });
 
@@ -1647,6 +1652,124 @@ describe("SwitcherBoilerCard", () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    it("ignores composed closed events from nested elements inside ha-more-info-dialog shadowRoot", async () => {
+      const nativeMoreInfo = document.createElement("ha-more-info-dialog");
+      const shadow = nativeMoreInfo.attachShadow({ mode: "open" });
+      const nestedPicker = document.createElement("div");
+      shadow.appendChild(nestedPicker);
+      document.body.appendChild(nativeMoreInfo);
+
+      try {
+        const card = await mountCard();
+        card.shadowRoot!.querySelector("ha-tile-container")?.dispatchEvent(
+          new CustomEvent("action", { detail: { action: "tap" } })
+        );
+        await card.updateComplete;
+        const dialog = card.shadowRoot!.querySelector(
+          "switcher-boiler-more-info-dialog"
+        ) as HTMLElement;
+
+        dialog.dispatchEvent(
+          new CustomEvent("open-native-more-info", {
+            bubbles: true,
+            composed: true,
+            detail: { entityId: DEFAULT_POWER_ENTITY },
+          })
+        );
+        await Promise.resolve();
+        await card.updateComplete;
+        expect(card["_moreInfoOpen"]).toBe(false);
+
+        nestedPicker.dispatchEvent(
+          new CustomEvent("closed", { bubbles: true, composed: true })
+        );
+        expect(card["_moreInfoOpen"]).toBe(false);
+      } finally {
+        nativeMoreInfo.remove();
+      }
+    });
+
+    it("does not let a late-settling timed-out service call clear a newer lock", async () => {
+      vi.useFakeTimers();
+      try {
+        let resolveFirst!: () => void;
+        let resolveSecond!: () => void;
+        const callService = vi
+          .fn()
+          .mockImplementationOnce(
+            () =>
+              new Promise<void>((resolve) => {
+                resolveFirst = resolve;
+              })
+          )
+          .mockImplementationOnce(
+            () =>
+              new Promise<void>((resolve) => {
+                resolveSecond = resolve;
+              })
+          );
+        const card = await mountCard({}, { callService });
+        const buttons = card.shadowRoot!.querySelectorAll(
+          "ha-control-button"
+        ) as NodeListOf<HTMLElement>;
+
+        // P1 starts and times out after 10s
+        buttons[0].click();
+        await vi.advanceTimersByTimeAsync(10_000);
+
+        // P2 starts and holds the lock
+        buttons[1].click();
+        expect(callService).toHaveBeenCalledTimes(2);
+
+        // P1 finally settles while P2 is still pending -> must NOT clear P2's lock
+        resolveFirst();
+        await Promise.resolve();
+        await Promise.resolve();
+
+        buttons[0].click();
+        expect(callService).toHaveBeenCalledTimes(2);
+
+        // Once P2 settles, lock is released
+        resolveSecond();
+        await Promise.resolve();
+        await Promise.resolve();
+
+        buttons[0].click();
+        expect(callService).toHaveBeenCalledTimes(3);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("resets _moreInfoOpen on disconnect, blocks timer cycle when unavailable, and treats whitespace thresholds as empty", async () => {
+      const card = await mountCard(
+        {
+          cold_threshold: "   " as unknown as number,
+          hot_threshold: "   " as unknown as number,
+          temp_resolution: "   " as unknown as number,
+        },
+        {
+          states: {
+            [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "unavailable"),
+          },
+        }
+      );
+
+      expect(card.config.cold_threshold).toBe(20);
+      expect(card.config.hot_threshold).toBe(50);
+      expect(card.config.temp_resolution).toBe(1);
+
+      const timerValueBtn = card.shadowRoot!.querySelectorAll(
+        "ha-control-button"
+      )[2] as HTMLElement;
+      timerValueBtn.click();
+      expect(card.timerValue).toBe("15");
+
+      card["_moreInfoOpen"] = true;
+      card.remove();
+      expect(card["_moreInfoOpen"]).toBe(false);
     });
   });
 });

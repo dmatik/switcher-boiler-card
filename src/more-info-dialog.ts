@@ -167,8 +167,12 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
     const friendlyName =
       entityState.attributes?.friendly_name || "Unknown Entity";
     const displayName = this.config.name || friendlyName || "Boiler";
-    const isOn = entityState.state === "on";
-    const tileColor = computeTileColor(isOn, this.config.color);
+    const isUnavailable =
+      entityState.state === "unavailable" || entityState.state === "unknown";
+    const isOn = !isUnavailable && entityState.state === "on";
+    const tileColor = isUnavailable
+      ? "var(--state-unavailable-color)"
+      : computeTileColor(isOn, this.config.color);
     const dialogStyle = tileColor ? { "--tile-color": tileColor } : {};
 
     const body = this._renderBody(entityState, isOn);
@@ -271,7 +275,9 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
         )
       : COLD_THRESHOLD_COLOR;
     const accentColor =
-      thresholdColor !== COLD_THRESHOLD_COLOR ? thresholdColor : undefined;
+      !isUnavailable && thresholdColor !== COLD_THRESHOLD_COLOR
+        ? thresholdColor
+        : undefined;
     const isHeating = isOn && !isUnavailable;
     const timerDurationLabel = formatUnit(
       Number(this.timerValue),
@@ -293,9 +299,11 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
         </div>
 
         <div
-          class="boiler-visual"
+          class=${isUnavailable ? "boiler-visual unavailable" : "boiler-visual"}
           style=${styleMap({
-            "--boiler-water-color": COLD_THRESHOLD_COLOR,
+            "--boiler-water-color": isUnavailable
+              ? "var(--state-unavailable-color, #9e9e9e)"
+              : COLD_THRESHOLD_COLOR,
             ...(accentColor ? { "--boiler-accent-color": accentColor } : {}),
           })}
         >
@@ -619,6 +627,7 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
   private _cycleTimerValue(event: MouseEvent): void {
     event.stopPropagation();
     event.preventDefault();
+    if (this._isEntityUnavailable()) return;
     this.dispatchEvent(
       new CustomEvent("timer-value-cycle", { bubbles: true, composed: true })
     );

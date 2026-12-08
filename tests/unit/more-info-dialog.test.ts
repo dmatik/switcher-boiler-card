@@ -861,4 +861,33 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     await dialog.updateComplete;
     expect(topAccent()).toBeNull();
   });
+
+  it("mutes boiler visual and blocks timer cycling when boiler entity is unavailable", async () => {
+    const dialog = await mountDialog(
+      { icon_sensor: DEFAULT_TEMP_ENTITY },
+      {
+        states: {
+          [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "unavailable"),
+          [DEFAULT_TEMP_ENTITY]: makeEntity(DEFAULT_TEMP_ENTITY, "60"),
+        },
+      }
+    );
+
+    const visual = dialog.shadowRoot!.querySelector(".boiler-visual") as HTMLElement;
+    expect(visual.classList.contains("unavailable")).toBe(true);
+    expect(visual.style.getPropertyValue("--boiler-water-color")).toBe(
+      "var(--state-unavailable-color, #9e9e9e)"
+    );
+    expect(dialog.shadowRoot!.querySelector(".boiler-top-accent")).toBeNull();
+
+    let cycled = 0;
+    dialog.addEventListener("timer-value-cycle", () => {
+      cycled += 1;
+    });
+    const timerBtn = dialog.shadowRoot!.querySelector(
+      "ha-control-button.timer-value"
+    ) as HTMLElement;
+    timerBtn.click();
+    expect(cycled).toBe(0);
+  });
 });

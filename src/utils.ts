@@ -23,15 +23,19 @@ export const DEFAULT_COLD_THRESHOLD = 20;
 export const DEFAULT_HOT_THRESHOLD = 50;
 export const COLD_THRESHOLD_COLOR = "var(--blue-color, #2196f3)";
 
-function resolveThreshold(value: unknown, fallback: number): number {
+export function parseFiniteNumber(value: unknown): number | null {
   if (typeof value === "number") {
-    return Number.isFinite(value) ? value : fallback;
+    return Number.isFinite(value) ? value : null;
   }
   if (typeof value === "string" && value.trim() !== "") {
     const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : fallback;
+    return Number.isFinite(parsed) ? parsed : null;
   }
-  return fallback;
+  return null;
+}
+
+function resolveThreshold(value: unknown, fallback: number): number {
+  return parseFiniteNumber(value) ?? fallback;
 }
 
 export function computeThresholdColor(
@@ -381,7 +385,7 @@ export function getNormalizedTimerValues(
 
 const pendingByCallService = new WeakMap<
   HomeAssistant["callService"],
-  Set<string>
+  Map<string, symbol>
 >();
 
 const SERVICE_LOCK_TIMEOUT_MS = 10_000;
@@ -398,19 +402,23 @@ export function callBoilerServiceOnce(
       : `${domain}.${service}`;
   let pending = pendingByCallService.get(hass.callService);
   if (!pending) {
-    pending = new Set<string>();
+    pending = new Map<string, symbol>();
     pendingByCallService.set(hass.callService, pending);
   }
   if (pending.has(entityId)) return;
   const result = hass.callService(domain, service, serviceData) as unknown;
   if (result && typeof (result as Promise<unknown>).then === "function") {
-    pending.add(entityId);
-    const timeoutId = setTimeout(() => {
-      pending.delete(entityId);
-    }, SERVICE_LOCK_TIMEOUT_MS);
+    const token = Symbol(entityId);
+    pending.set(entityId, token);
+    const release = () => {
+      if (pending.get(entityId) === token) {
+        pending.delete(entityId);
+      }
+    };
+    const timeoutId = setTimeout(release, SERVICE_LOCK_TIMEOUT_MS);
     const clear = () => {
       clearTimeout(timeoutId);
-      pending.delete(entityId);
+      release();
     };
     (result as Promise<unknown>).then(clear, clear);
   }
