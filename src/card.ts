@@ -11,6 +11,7 @@ import {
 } from "./ha-tile-loader";
 import { localizeField, localizeTimerAction } from "./localize";
 import {
+  callBoilerServiceOnce,
   computeThresholdColor,
   computeTileColor,
   DEFAULT_COLD_THRESHOLD,
@@ -40,8 +41,6 @@ export class SwitcherBoilerCard extends LitElement {
   private _tickInterval?: number;
 
   private _cleanupMoreInfoWatcher?: () => void;
-
-  private _pendingServices = new Set<string>();
 
   @property({ attribute: false }) hass!: HomeAssistant;
   @property({ attribute: false }) config!: LovelaceCardConfig;
@@ -199,13 +198,13 @@ export class SwitcherBoilerCard extends LitElement {
         ? entities
         : Object.keys(hass?.states ?? {});
     const switchEntities = candidates.filter((id) => id.startsWith("switch."));
-    const defaultEntity =
+    const discoveredEntity =
       switchEntities.find((id) => /switcher|boiler/i.test(id)) ??
-      switchEntities[0] ??
-      "";
+      switchEntities[0];
+    const defaultEntity = discoveredEntity ?? "switch.switcher_boiler";
     const discovered =
-      defaultEntity && hass
-        ? discoverRelatedBoilerSensors(hass, defaultEntity)
+      discoveredEntity && hass
+        ? discoverRelatedBoilerSensors(hass, discoveredEntity)
         : {};
 
     return {
@@ -489,7 +488,13 @@ export class SwitcherBoilerCard extends LitElement {
     resolutionClass: string,
     displayValue: string
   ): TemplateResult {
-    return html`<span slot="icon" class="icon-sensor ${resolutionClass}">${displayValue}°</span>`;
+    const text = `${displayValue}°`;
+    const isCompact = text.length >= 5;
+    return html`<span
+      slot="icon"
+      class="icon-sensor ${resolutionClass}${isCompact ? " compact" : ""}"
+      >${text}</span
+    >`;
   }
 
   private _handleCardAction(event: CustomEvent<{ action?: string }>): void {
@@ -593,7 +598,10 @@ export class SwitcherBoilerCard extends LitElement {
       this._moreInfoOpen = true;
     };
 
-    const onDialogClosed = () => {
+    const onDialogClosed = (ev: Event) => {
+      if (ev.type === "closed" && observedEl && ev.target !== observedEl) {
+        return;
+      }
       if (cancelled || !this.isConnected) {
         cleanup();
         return;
@@ -643,16 +651,7 @@ export class SwitcherBoilerCard extends LitElement {
     service: string,
     serviceData: Record<string, unknown>
   ): void {
-    const key = `${domain}.${service}`;
-    if (this._pendingServices.has(key)) return;
-    const result = this.hass.callService(domain, service, serviceData) as unknown;
-    if (result && typeof (result as Promise<unknown>).then === "function") {
-      this._pendingServices.add(key);
-      const clear = () => {
-        this._pendingServices.delete(key);
-      };
-      (result as Promise<unknown>).then(clear, clear);
-    }
+    callBoilerServiceOnce(this.hass, domain, service, serviceData);
   }
 
   private _toggleBoiler(event: MouseEvent): void {

@@ -1053,8 +1053,10 @@ describe("SwitcherBoilerCard", () => {
         },
       });
       const emptyStub = SwitcherBoilerCard.getStubConfig(noSwitchHass);
-      expect(emptyStub.entity).toBe("");
+      expect(emptyStub.entity).toBe("switch.switcher_boiler");
       expect(emptyStub.power).toBe("");
+      const stubCard = new SwitcherBoilerCard();
+      expect(() => stubCard.setConfig(emptyStub)).not.toThrow();
     });
 
     it("does not attach native more-info watcher if card disconnects before microtask", async () => {
@@ -1377,6 +1379,109 @@ describe("SwitcherBoilerCard", () => {
       expect(
         card.shadowRoot!.querySelector("#state")?.textContent?.trim()
       ).toBe("Off");
+    });
+
+    it("applies compact class on icon-sensor when temperature string has 5+ chars", async () => {
+      const card = await mountCard(
+        {
+          icon_sensor: DEFAULT_TEMP_ENTITY,
+          temp_resolution: 1,
+        },
+        {
+          states: {
+            [DEFAULT_TEMP_ENTITY]: makeEntity(DEFAULT_TEMP_ENTITY, "120.5"),
+          },
+        }
+      );
+
+      const iconSensor = card.shadowRoot!.querySelector(".icon-sensor");
+      expect(iconSensor?.textContent).toBe("120.5°");
+      expect(iconSensor?.classList.contains("compact")).toBe(true);
+    });
+
+    it("rejects booleans and arrays in timer_values normalization", async () => {
+      const card = await mountCard({
+        timer_values: [true, false, null, [30], "45"] as unknown as string[],
+      });
+      expect(card.timerValue).toBe("45");
+
+      const fallbackCard = await mountCard({
+        timer_values: [true, false, null, [30]] as unknown as string[],
+      });
+      expect(fallbackCard.timerValue).toBe("15");
+    });
+
+    it("blocks concurrent power and timer service calls for the same entity", async () => {
+      let resolveFn!: () => void;
+      const callService = vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveFn = resolve;
+          })
+      );
+      const card = await mountCard({}, { callService });
+      const buttons = card.shadowRoot!.querySelectorAll(
+        "ha-control-button"
+      ) as NodeListOf<HTMLElement>;
+
+      buttons[0].click();
+      buttons[1].click();
+      expect(callService).toHaveBeenCalledTimes(1);
+      expect(callService).toHaveBeenCalledWith("homeassistant", "toggle", {
+        entity_id: DEFAULT_ENTITY_ID,
+      });
+
+      resolveFn();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      buttons[1].click();
+      expect(callService).toHaveBeenCalledTimes(2);
+      expect(callService).toHaveBeenLastCalledWith(
+        "switcher_kis",
+        "turn_on_with_timer",
+        { entity_id: DEFAULT_ENTITY_ID, timer_minutes: "15" }
+      );
+    });
+
+    it("ignores bubbling closed events from child elements inside ha-more-info-dialog", async () => {
+      const nativeMoreInfo = document.createElement("ha-more-info-dialog");
+      nativeMoreInfo.attachShadow({ mode: "open" });
+      const childEl = document.createElement("div");
+      nativeMoreInfo.appendChild(childEl);
+      document.body.appendChild(nativeMoreInfo);
+
+      try {
+        const card = await mountCard();
+        card.shadowRoot!.querySelector("ha-tile-container")?.dispatchEvent(
+          new CustomEvent("action", { detail: { action: "tap" } })
+        );
+        await card.updateComplete;
+        const dialog = card.shadowRoot!.querySelector(
+          "switcher-boiler-more-info-dialog"
+        ) as HTMLElement & { open: boolean };
+
+        dialog.dispatchEvent(
+          new CustomEvent("open-native-more-info", {
+            bubbles: true,
+            composed: true,
+            detail: { entityId: DEFAULT_POWER_ENTITY },
+          })
+        );
+        await Promise.resolve();
+        await card.updateComplete;
+        expect(card["_moreInfoOpen"]).toBe(false);
+
+        // Bubbling closed event from a child inside ha-more-info-dialog must be ignored
+        childEl.dispatchEvent(new CustomEvent("closed", { bubbles: true }));
+        expect(card["_moreInfoOpen"]).toBe(false);
+
+        // Real closed event on ha-more-info-dialog reopens the boiler popup
+        nativeMoreInfo.dispatchEvent(new CustomEvent("closed", { bubbles: true }));
+        expect(card["_moreInfoOpen"]).toBe(true);
+      } finally {
+        nativeMoreInfo.remove();
+      }
     });
   });
 });

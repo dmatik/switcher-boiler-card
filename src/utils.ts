@@ -287,7 +287,7 @@ export function formatAutoOff(
 export function trimTrailingDecimalZeros(value: string): string {
   if (typeof value !== "string") return "";
   return value.replace(
-    /([.,]\d*?[1-9])0+(?=\s|$|[^\d])|([.,])0+(?=\s|$|[^\d])/g,
+    /([.,]\d*?[1-9])0+(?=\s|$|[^\d.,])|([.,])0{1,2}(?=\s|$|[^\d.,])/g,
     "$1"
   );
 }
@@ -343,8 +343,8 @@ export function computeTileColor(
 }
 
 export function isValidTimerMinutes(value: unknown): boolean {
-  if (typeof value === "boolean") return false;
-  const str = String(value ?? "").trim();
+  if (typeof value !== "number" && typeof value !== "string") return false;
+  const str = String(value).trim();
   if (!str) return false;
   const num = Number(str);
   return Number.isInteger(num) && num >= 1 && num <= 150;
@@ -357,13 +357,44 @@ export function getNormalizedTimerValues(
   const normalized = [
     ...new Set(
       source
-        .map(Number)
-        .filter((value) => Number.isInteger(value) && value >= 1 && value <= 150)
+        .filter((value) => isValidTimerMinutes(value))
+        .map((value) => Number(String(value).trim()))
         .sort((a, b) => a - b)
         .map(String)
     ),
   ];
   return normalized.length > 0 ? normalized : [...DEFAULT_TIMER_VALUES];
+}
+
+const pendingByCallService = new WeakMap<
+  HomeAssistant["callService"],
+  Set<string>
+>();
+
+export function callBoilerServiceOnce(
+  hass: HomeAssistant,
+  domain: string,
+  service: string,
+  serviceData: Record<string, unknown>
+): void {
+  const entityId =
+    typeof serviceData.entity_id === "string"
+      ? serviceData.entity_id
+      : `${domain}.${service}`;
+  let pending = pendingByCallService.get(hass.callService);
+  if (!pending) {
+    pending = new Set<string>();
+    pendingByCallService.set(hass.callService, pending);
+  }
+  if (pending.has(entityId)) return;
+  const result = hass.callService(domain, service, serviceData) as unknown;
+  if (result && typeof (result as Promise<unknown>).then === "function") {
+    pending.add(entityId);
+    const clear = () => {
+      pending.delete(entityId);
+    };
+    (result as Promise<unknown>).then(clear, clear);
+  }
 }
 
 export function getNextTimerValue(
