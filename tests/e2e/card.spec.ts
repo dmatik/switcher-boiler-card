@@ -186,6 +186,7 @@ test.describe("switcher-boiler-card E2E (Mock HA Harness)", () => {
     await expect(dialog.locator(".boiler-temp-value")).toHaveText("42.5");
     await expect(dialog.locator(".boiler-temp-unit")).toHaveText("°C");
     await expect(dialog.locator(".boiler-heater")).not.toHaveClass(/heating/);
+    await expect(dialog.locator(".boiler-bubbles")).toHaveCount(0);
     await expect(dialog.locator(".sensor-chip")).toHaveCount(2);
     await expect(dialog.locator(".sensor-chip .sensor-chip-value").nth(0)).toHaveText(
       "5:00"
@@ -199,6 +200,7 @@ test.describe("switcher-boiler-card E2E (Mock HA Harness)", () => {
     await dialog.locator("ha-control-button.power").click();
     await expect(dialog.locator(".state-value")).toHaveText("On");
     await expect(dialog.locator(".boiler-heater")).toHaveClass(/heating/);
+    await expect(dialog.locator(".boiler-bubbles")).toHaveCount(1);
 
     // Click sensor chip -> closes custom dialog and emits native hass-more-info
     await dialog.locator(".sensor-chip").nth(1).click();

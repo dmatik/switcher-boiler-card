@@ -98,6 +98,40 @@ export default css`
     transition: fill 300ms ease;
   }
 
+  .boiler-bubble {
+    fill: rgba(255, 255, 255, 0.72);
+    stroke: rgba(255, 255, 255, 0.9);
+    stroke-width: 0.6;
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: boiler-bubble-rise var(--bubble-duration, 1600ms) ease-out
+      var(--bubble-delay, 0ms) 1 forwards;
+  }
+
+  @keyframes boiler-bubble-rise {
+    0% {
+      opacity: 0;
+      transform: translate(0, 0) scale(0.45);
+    }
+    18% {
+      opacity: 0.9;
+      transform: translate(calc(var(--bubble-drift, 0px) * 0.35), -18px)
+        scale(1);
+    }
+    75% {
+      opacity: 0.75;
+    }
+    100% {
+      opacity: 0;
+      transform: translate(
+          var(--bubble-drift, 0px),
+          var(--bubble-rise, -130px)
+        )
+        scale(0.85);
+    }
+  }
+
   .boiler-heater-shadow {
     stroke: rgba(0, 0, 0, 0.22);
   }
@@ -121,6 +155,14 @@ export default css`
 
   .boiler-heater.heating .boiler-heater-base {
     fill: var(--state-light-active-color, var(--amber-color, #ffc107));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .boiler-bubbles,
+    .boiler-bubble {
+      display: none;
+      animation: none;
+    }
   }
 
   .boiler-temp-button {

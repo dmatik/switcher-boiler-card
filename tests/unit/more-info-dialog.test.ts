@@ -259,6 +259,72 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     );
   });
 
+  it("plays a one-time water bubble animation only on Off -> On transition while open", async () => {
+    vi.useFakeTimers();
+    try {
+      // Opening an already-on boiler must NOT trigger bubbles
+      const alreadyOnDialog = await mountDialog(
+        {},
+        {
+          states: {
+            [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on"),
+          },
+        }
+      );
+      expect(
+        alreadyOnDialog.shadowRoot!.querySelector(".boiler-bubbles")
+      ).toBeNull();
+
+      // Opening an off boiler -> no bubbles initially
+      const dialog = await mountDialog();
+      expect(dialog.shadowRoot!.querySelector(".boiler-bubbles")).toBeNull();
+
+      // Off -> On transition while open -> plays bubbles
+      dialog.hass = createMockHass({
+        states: {
+          [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on"),
+        },
+      });
+      await dialog.updateComplete;
+      const bubbles = dialog.shadowRoot!.querySelector(".boiler-bubbles");
+      expect(bubbles).not.toBeNull();
+      expect(bubbles!.querySelectorAll(".boiler-bubble").length).toBeGreaterThan(
+        0
+      );
+
+      // Clears automatically after the one-time burst duration
+      await vi.advanceTimersByTimeAsync(2400);
+      await dialog.updateComplete;
+      expect(dialog.shadowRoot!.querySelector(".boiler-bubbles")).toBeNull();
+
+      // Turning Off then On again replays the one-time burst, and turning Off mid-burst stops it
+      dialog.hass = createMockHass({
+        states: {
+          [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "off"),
+        },
+      });
+      await dialog.updateComplete;
+
+      dialog.hass = createMockHass({
+        states: {
+          [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on"),
+        },
+      });
+      await dialog.updateComplete;
+      expect(dialog.shadowRoot!.querySelector(".boiler-bubbles")).not.toBeNull();
+
+      dialog.hass = createMockHass({
+        states: {
+          [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "off"),
+        },
+      });
+      await dialog.updateComplete;
+      expect(dialog.shadowRoot!.querySelector(".boiler-bubbles")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("activates heating element class only when boiler is on and available", async () => {
     const dialog = await mountDialog();
     const heater = () =>

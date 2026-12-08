@@ -1,5 +1,12 @@
-import { html, LitElement, nothing, TemplateResult } from "lit";
-import { property } from "lit/decorators.js";
+import {
+  html,
+  LitElement,
+  nothing,
+  type PropertyValues,
+  svg,
+  TemplateResult,
+} from "lit";
+import { property, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { HassEntity } from "home-assistant-js-websocket";
@@ -21,6 +28,29 @@ import {
 } from "./utils";
 
 type MoreInfoView = "info" | "history" | "settings" | "related";
+
+interface BubbleSpec {
+  cx: number;
+  cy: number;
+  r: number;
+  delay: number;
+  duration: number;
+  drift: number;
+  rise: number;
+}
+
+const BUBBLE_BURST_DURATION_MS = 2300;
+
+const BOILER_BUBBLES: readonly BubbleSpec[] = [
+  { cx: 84, cy: 204, r: 3.2, delay: 0, duration: 1550, drift: -6, rise: -125 },
+  { cx: 112, cy: 196, r: 2.5, delay: 110, duration: 1450, drift: 7, rise: -130 },
+  { cx: 96, cy: 186, r: 3.8, delay: 180, duration: 1700, drift: -4, rise: -128 },
+  { cx: 120, cy: 208, r: 2.2, delay: 280, duration: 1500, drift: 5, rise: -140 },
+  { cx: 88, cy: 176, r: 2.8, delay: 360, duration: 1650, drift: 6, rise: -118 },
+  { cx: 105, cy: 212, r: 3.4, delay: 440, duration: 1750, drift: -7, rise: -145 },
+  { cx: 79, cy: 190, r: 2.4, delay: 560, duration: 1550, drift: 4, rise: -124 },
+  { cx: 114, cy: 172, r: 3.0, delay: 650, duration: 1600, drift: -5, rise: -115 },
+];
 
 interface PopulatedSensor {
   configKey: string;
@@ -51,9 +81,75 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
   @property({ type: String }) timerValue = "15";
   @property({ type: Number }) now: number = Date.now();
 
+  @state() private _bubbling = false;
+
   private _pendingServices = new Set<string>();
+  private _wasHeating: boolean | null = null;
+  private _bubbleTimer?: number;
 
   static styles = styles;
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._clearBubbleTimer();
+  }
+
+  protected willUpdate(_changedProperties: PropertyValues): void {
+    super.willUpdate(_changedProperties);
+
+    if (!this.open || !this.hass || !this.config) {
+      this._wasHeating = null;
+      this._stopBubbling();
+      return;
+    }
+
+    const entityState = this.hass.states[this.config.entity];
+    if (!entityState) {
+      this._wasHeating = null;
+      this._stopBubbling();
+      return;
+    }
+
+    const isUnavailable =
+      entityState.state === "unavailable" || entityState.state === "unknown";
+    const isHeating = entityState.state === "on" && !isUnavailable;
+
+    if (this._wasHeating === null) {
+      this._wasHeating = isHeating;
+      return;
+    }
+
+    if (!this._wasHeating && isHeating) {
+      this._startBubbling();
+    } else if (this._wasHeating && !isHeating) {
+      this._stopBubbling();
+    }
+
+    this._wasHeating = isHeating;
+  }
+
+  private _clearBubbleTimer(): void {
+    if (this._bubbleTimer !== undefined) {
+      window.clearTimeout(this._bubbleTimer);
+      this._bubbleTimer = undefined;
+    }
+  }
+
+  private _startBubbling(): void {
+    this._clearBubbleTimer();
+    this._bubbling = true;
+    this._bubbleTimer = window.setTimeout(() => {
+      this._bubbling = false;
+      this._bubbleTimer = undefined;
+    }, BUBBLE_BURST_DURATION_MS);
+  }
+
+  private _stopBubbling(): void {
+    this._clearBubbleTimer();
+    if (this._bubbling) {
+      this._bubbling = false;
+    }
+  }
 
   render() {
     if (!this.open || !this.hass || !this.config) {
@@ -204,6 +300,13 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
                 preserveAspectRatio="none"
                 aria-hidden="true"
               >
+                <defs>
+                  <clipPath id="boiler-water-clip">
+                    <path
+                      d="M0 42 Q 50 54 100 42 T 200 42 L 200 230 L 0 230 Z"
+                    />
+                  </clipPath>
+                </defs>
                 <path
                   class="boiler-water-back"
                   d="M0 36 Q 50 24 100 36 T 200 36 L 200 230 L 0 230 Z"
@@ -212,6 +315,31 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
                   class="boiler-water"
                   d="M0 42 Q 50 54 100 42 T 200 42 L 200 230 L 0 230 Z"
                 />
+                ${this._bubbling
+                  ? svg`
+                      <g
+                        class="boiler-bubbles"
+                        clip-path="url(#boiler-water-clip)"
+                      >
+                        ${BOILER_BUBBLES.map(
+                          (bubble) => svg`
+                            <circle
+                              class="boiler-bubble"
+                              cx=${bubble.cx}
+                              cy=${bubble.cy}
+                              r=${bubble.r}
+                              style=${styleMap({
+                                "--bubble-delay": `${bubble.delay}ms`,
+                                "--bubble-duration": `${bubble.duration}ms`,
+                                "--bubble-drift": `${bubble.drift}px`,
+                                "--bubble-rise": `${bubble.rise}px`,
+                              })}
+                            />
+                          `
+                        )}
+                      </g>
+                    `
+                  : nothing}
                 <g class=${classMap({ "boiler-heater": true, heating: isHeating })}>
                   <path
                     class="boiler-heater-shadow"
