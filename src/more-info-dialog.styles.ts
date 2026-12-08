@@ -174,7 +174,7 @@ export default css`
   /* Climate-style sensor chips above bottom controls */
   .sensors-grid {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     justify-content: center;
     list-style: none;
     margin: 0;
@@ -183,9 +183,8 @@ export default css`
   }
 
   .sensor-chip-item {
-    flex: 1 1 0;
+    flex: 0 1 calc(50% - 4px);
     min-width: 0;
-    max-width: 180px;
     margin: 0;
     padding: 0;
   }
@@ -255,18 +254,6 @@ export default css`
     font-variant-numeric: tabular-nums;
     color: var(--primary-text-color);
     text-align: start;
-  }
-
-  @media (max-width: 870px) {
-    .sensors-grid[data-count="4"] {
-      flex-wrap: wrap;
-    }
-
-    .sensors-grid[data-count="4"] .sensor-chip-item {
-      flex: 0 1 calc(50% - 4px);
-      min-width: 136px;
-      max-width: 210px;
-    }
   }
 
   /* Controls section anchored at bottom, matching HA more-info controls */
