@@ -7,7 +7,11 @@ import { localizeField, localizeTimerAction, type LocalizeKey } from "./localize
 import styles from "./more-info-dialog.styles";
 import type { HomeAssistant, LovelaceCardConfig } from "./types";
 import {
+  COLD_THRESHOLD_COLOR,
+  computeThresholdColor,
   computeTileColor,
+  DEFAULT_COLD_THRESHOLD,
+  DEFAULT_HOT_THRESHOLD,
   formatAutoOff,
   formatSensorReading,
   formatShutdownTime,
@@ -24,6 +28,13 @@ interface PopulatedSensor {
   stateObj: HassEntity;
   label: string;
   value: string;
+}
+
+interface TemperatureDisplay {
+  numericValue: number;
+  formattedValue: string;
+  unit: string;
+  ariaLabel: string;
 }
 
 const SENSOR_FIELDS: Array<{ configKey: string; labelKey: LocalizeKey }> = [
@@ -151,10 +162,17 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
         ) ||
         (isOn ? "On" : "Off");
 
-    const tempReading = this._getTemperatureReading();
-    const tempSensorLabel =
-      this.hass.states[this.config.icon_sensor]?.attributes?.friendly_name ||
-      localizeField(this.hass, "temperature");
+    const tempDisplay = this._getTemperatureDisplay();
+    const coldThreshold = this.config.cold_threshold ?? DEFAULT_COLD_THRESHOLD;
+    const hotThreshold = this.config.hot_threshold ?? DEFAULT_HOT_THRESHOLD;
+    const waterColor = tempDisplay
+      ? computeThresholdColor(
+          tempDisplay.numericValue,
+          coldThreshold,
+          hotThreshold
+        )
+      : COLD_THRESHOLD_COLOR;
+    const isHeating = isOn && !isUnavailable;
     const timerDurationLabel = formatUnit(
       Number(this.timerValue),
       "minute",
@@ -165,15 +183,7 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
     return html`
       <div class="dialog-content">
         <div class="state-header">
-          <p class="state-value"><span>${stateLabel}</span>${tempReading
-            ? html`<span> • </span><button
-                  type="button"
-                  class="state-temp-button"
-                  aria-label=${tempSensorLabel}
-                  @click=${() =>
-                    this._requestNativeMoreInfo(this.config.icon_sensor)}
-                >${tempReading}</button>`
-            : nothing}</p>
+          <p class="state-value">${stateLabel}</p>
           <p class="state-last-changed">
             <ha-relative-time
               .hass=${this.hass}
@@ -182,24 +192,93 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
           </p>
         </div>
 
+        <div
+          class="boiler-visual"
+          style=${styleMap({ "--boiler-water-color": waterColor })}
+        >
+          <div class="boiler-frame">
+            <div class="boiler-tank">
+              <svg
+                class="boiler-svg"
+                viewBox="0 0 200 230"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  class="boiler-water-back"
+                  d="M0 36 Q 50 24 100 36 T 200 36 L 200 230 L 0 230 Z"
+                />
+                <path
+                  class="boiler-water"
+                  d="M0 42 Q 50 54 100 42 T 200 42 L 200 230 L 0 230 Z"
+                />
+                <g class=${classMap({ "boiler-heater": true, heating: isHeating })}>
+                  <path
+                    class="boiler-heater-shadow"
+                    d="M 91 230 L 91 206 C 91 196 83 194 83 186 C 83 177 92 175 100 175 C 108 175 117 177 117 186 C 117 194 109 196 109 206 L 109 230"
+                    fill="none"
+                    stroke-width="8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    class="boiler-heater-coil"
+                    d="M 91 230 L 91 206 C 91 196 83 194 83 186 C 83 177 92 175 100 175 C 108 175 117 177 117 186 C 117 194 109 196 109 206 L 109 230"
+                    fill="none"
+                    stroke-width="5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <rect
+                    class="boiler-heater-base"
+                    x="82"
+                    y="223"
+                    width="36"
+                    height="7"
+                    rx="2.5"
+                  />
+                </g>
+              </svg>
+              ${tempDisplay
+                ? html`
+                    <button
+                      type="button"
+                      class="boiler-temp-button"
+                      aria-label=${tempDisplay.ariaLabel}
+                      @click=${() =>
+                        this._requestNativeMoreInfo(this.config.icon_sensor)}
+                    >
+                      <span class="boiler-temp-value"
+                        >${tempDisplay.formattedValue}</span
+                      ><span class="boiler-temp-unit">${tempDisplay.unit}</span>
+                    </button>
+                  `
+                : nothing}
+            </div>
+          </div>
+        </div>
+
         ${sensors.length > 0
           ? html`
-              <ul class="sensors-list">
+              <ul class="sensors-grid" data-count=${sensors.length}>
                 ${sensors.map(
                   (sensor) => html`
-                    <li class="sensor-item">
+                    <li class="sensor-chip-item">
                       <button
                         type="button"
-                        class="sensor-row"
+                        class="sensor-chip"
                         @click=${() =>
                           this._requestNativeMoreInfo(sensor.entityId)}
                       >
                         <ha-state-icon
+                          class="sensor-chip-icon"
                           .hass=${this.hass}
                           .stateObj=${sensor.stateObj}
                         ></ha-state-icon>
-                        <span class="sensor-name">${sensor.label}</span>
-                        <span class="sensor-value">${sensor.value}</span>
+                        <span class="sensor-chip-info">
+                          <span class="sensor-chip-label">${sensor.label}</span>
+                          <span class="sensor-chip-value">${sensor.value}</span>
+                        </span>
                       </button>
                     </li>
                   `
@@ -245,21 +324,39 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
     `;
   }
 
-  private _getTemperatureReading(): string | null {
+  private _getTemperatureDisplay(): TemperatureDisplay | null {
     const entityId = this.config.icon_sensor;
     if (!entityId) return null;
     const stateObj = this.hass.states[entityId];
     if (
       !stateObj ||
       stateObj.state === "unknown" ||
-      stateObj.state === "unavailable"
+      stateObj.state === "unavailable" ||
+      stateObj.state.trim() === ""
     ) {
       return null;
     }
-    return (
-      this.hass.formatEntityState?.(stateObj) ||
-      formatSensorReading(this.hass, entityId)
-    );
+    const numericValue = Number(stateObj.state);
+    if (!Number.isFinite(numericValue)) {
+      return null;
+    }
+
+    const tempResolution = this.config.temp_resolution ?? 1;
+    const formattedValue =
+      tempResolution === 0
+        ? Math.round(numericValue).toString()
+        : numericValue.toFixed(tempResolution);
+    const unit = stateObj.attributes?.unit_of_measurement || "°";
+    const ariaLabel =
+      stateObj.attributes?.friendly_name ||
+      localizeField(this.hass, "temperature");
+
+    return {
+      numericValue,
+      formattedValue,
+      unit,
+      ariaLabel,
+    };
   }
 
   private _getPopulatedSensors(): PopulatedSensor[] {
