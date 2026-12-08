@@ -43,6 +43,9 @@ interface BubbleSpec {
 
 const BUBBLE_BURST_DURATION_MS = 2300;
 
+const HEATER_COIL_PATH =
+  "M 91 230 L 91 206 C 91 196 83 194 83 186 C 83 177 92 175 100 175 C 108 175 117 177 117 186 C 117 194 109 196 109 206 L 109 230";
+
 const BOILER_BUBBLES: readonly BubbleSpec[] = [
   { cx: 84, cy: 204, r: 3.2, delay: 0, duration: 1550, drift: -6, rise: -125 },
   { cx: 112, cy: 196, r: 2.5, delay: 110, duration: 1450, drift: 7, rise: -130 },
@@ -324,6 +327,16 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
                       d="M0 42 Q 50 54 100 42 T 200 42 L 200 230 L 0 230 Z"
                     />
                   </clipPath>
+                  <filter
+                    id="boiler-heater-glow"
+                    x="40"
+                    y="140"
+                    width="120"
+                    height="110"
+                    filterUnits="userSpaceOnUse"
+                  >
+                    <feGaussianBlur stdDeviation="5" />
+                  </filter>
                 </defs>
                 <path
                   class="boiler-water-back"
@@ -360,8 +373,17 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
                   : nothing}
                 <g class=${classMap({ "boiler-heater": true, heating: isHeating })}>
                   <path
+                    class="boiler-heater-glow"
+                    d=${HEATER_COIL_PATH}
+                    fill="none"
+                    stroke-width="7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    filter="url(#boiler-heater-glow)"
+                  />
+                  <path
                     class="boiler-heater-shadow"
-                    d="M 91 230 L 91 206 C 91 196 83 194 83 186 C 83 177 92 175 100 175 C 108 175 117 177 117 186 C 117 194 109 196 109 206 L 109 230"
+                    d=${HEATER_COIL_PATH}
                     fill="none"
                     stroke-width="8"
                     stroke-linecap="round"
@@ -369,7 +391,7 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
                   />
                   <path
                     class="boiler-heater-coil"
-                    d="M 91 230 L 91 206 C 91 196 83 194 83 186 C 83 177 92 175 100 175 C 108 175 117 177 117 186 C 117 194 109 196 109 206 L 109 230"
+                    d=${HEATER_COIL_PATH}
                     fill="none"
                     stroke-width="5"
                     stroke-linecap="round"
