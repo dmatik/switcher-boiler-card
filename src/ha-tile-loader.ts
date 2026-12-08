@@ -26,40 +26,49 @@ export function ensureTileElementsLoaded(): Promise<void> {
   }
 
   loadPromise = (async () => {
-    try {
-      const loadCardHelpers = (window as unknown as {
-        loadCardHelpers?: () => Promise<{
-          createCardElement?: (config: unknown) => unknown;
-          createCardFeatureElement?: (config: unknown) => unknown;
-        }>;
-      }).loadCardHelpers;
+    const loadSequence = async () => {
+      try {
+        const loadCardHelpers = (window as unknown as {
+          loadCardHelpers?: () => Promise<{
+            createCardElement?: (config: unknown) => unknown;
+            createCardFeatureElement?: (config: unknown) => unknown;
+          }>;
+        }).loadCardHelpers;
 
-      if (loadCardHelpers) {
-        const helpers = await loadCardHelpers();
-        await Promise.all([
-          Promise.resolve(
-            helpers?.createCardElement?.({ type: "tile", entity: "sun.sun" })
-          ).catch(() => undefined),
-          Promise.resolve(
-            helpers?.createCardFeatureElement?.({ type: "cover-open-close" })
-          ).catch(() => undefined),
-        ]);
+        if (loadCardHelpers) {
+          const helpers = await loadCardHelpers();
+          await Promise.all([
+            Promise.resolve()
+              .then(() =>
+                helpers?.createCardElement?.({ type: "tile", entity: "sun.sun" })
+              )
+              .catch(() => undefined),
+            Promise.resolve()
+              .then(() =>
+                helpers?.createCardFeatureElement?.({
+                  type: "cover-open-close",
+                })
+              )
+              .catch(() => undefined),
+          ]);
+        }
+      } catch {
+        // Fall through to customElements.whenDefined
       }
-    } catch {
-      // Fall through to customElements.whenDefined timeout guard
-    }
 
-    const defined = Promise.all(
-      REQUIRED_TILE_ELEMENTS.map((tag) =>
-        customElements.whenDefined(tag).catch(() => undefined)
-      )
-    );
+      await Promise.all(
+        REQUIRED_TILE_ELEMENTS.map((tag) =>
+          customElements.whenDefined(tag).catch(() => undefined)
+        )
+      );
+    };
+
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<void>((resolve) => {
       timeoutId = setTimeout(resolve, 3000);
     });
     try {
-      await Promise.race([defined, timeout]);
+      await Promise.race([loadSequence(), timeout]);
     } finally {
       if (timeoutId !== undefined) {
         clearTimeout(timeoutId);

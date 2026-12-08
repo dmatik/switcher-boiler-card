@@ -110,4 +110,31 @@ describe("ha-tile-loader", () => {
     await promise;
     expect(resolved).toBe(true);
   });
+
+  it("ensureTileElementsLoaded resolves via 3s timeout when loadCardHelpers hangs", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(customElements, "get").mockReturnValue(undefined);
+    vi.spyOn(customElements, "whenDefined").mockReturnValue(
+      new Promise(() => {})
+    );
+    (window as unknown as { loadCardHelpers?: unknown }).loadCardHelpers = vi
+      .fn()
+      .mockReturnValue(new Promise(() => {}));
+
+    const { ensureTileElementsLoaded } = await import(
+      "../../src/ha-tile-loader"
+    );
+
+    let resolved = false;
+    const promise = ensureTileElementsLoaded().then(() => {
+      resolved = true;
+    });
+
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(resolved).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(1);
+    await promise;
+    expect(resolved).toBe(true);
+  });
 });

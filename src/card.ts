@@ -55,10 +55,15 @@ export class SwitcherBoilerCard extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
+    if (this._isTimestampShutdownTime()) {
+      this._now = Date.now();
+    }
     this._syncTickTimer();
     if (!this._elementsLoaded) {
       ensureTileElementsLoaded().then(() => {
-        this._elementsLoaded = true;
+        if (this.isConnected) {
+          this._elementsLoaded = true;
+        }
       });
     }
   }
@@ -70,7 +75,10 @@ export class SwitcherBoilerCard extends LitElement {
   }
 
   protected willUpdate(changedProperties: PropertyValues): void {
-    if (changedProperties.has("hass") && this._isTimestampShutdownTime()) {
+    if (
+      (changedProperties.has("hass") || changedProperties.has("config")) &&
+      this._isTimestampShutdownTime()
+    ) {
       this._now = Date.now();
     }
   }
@@ -199,6 +207,9 @@ export class SwitcherBoilerCard extends LitElement {
         : Object.keys(hass?.states ?? {});
     const switchEntities = candidates.filter((id) => id.startsWith("switch."));
     const discoveredEntity =
+      switchEntities.find(
+        (id) => hass?.entities?.[id]?.platform === "switcher_kis"
+      ) ??
       switchEntities.find((id) => /switcher|boiler/i.test(id)) ??
       switchEntities[0];
     const defaultEntity = discoveredEntity ?? "switch.switcher_boiler";
@@ -285,6 +296,8 @@ export class SwitcherBoilerCard extends LitElement {
       config.cold_threshold !== ""
     ) {
       normalizedConfig.cold_threshold = coldThreshold;
+    } else if (config.cold_threshold === "") {
+      normalizedConfig.cold_threshold = DEFAULT_COLD_THRESHOLD;
     }
     if (
       config.hot_threshold !== undefined &&
@@ -292,6 +305,8 @@ export class SwitcherBoilerCard extends LitElement {
       config.hot_threshold !== ""
     ) {
       normalizedConfig.hot_threshold = hotThreshold;
+    } else if (config.hot_threshold === "") {
+      normalizedConfig.hot_threshold = DEFAULT_HOT_THRESHOLD;
     }
     if (
       rawResolution !== undefined &&
@@ -378,8 +393,9 @@ export class SwitcherBoilerCard extends LitElement {
       this.layout === "grid" && this.config.grid_options?.rows !== "auto";
     const iconBaseLabel =
       iconSensorState?.attributes?.friendly_name || displayName;
+    const iconUnit = iconSensorState?.attributes?.unit_of_measurement || "°";
     const iconAccessibleLabel = isIconSensor
-      ? `${iconBaseLabel}: ${formattedIconTemp}°`
+      ? `${iconBaseLabel}: ${formattedIconTemp}${iconUnit}`
       : displayName;
     const timerDurationLabel = formatUnit(
       Number(this.timerValue),
@@ -657,7 +673,7 @@ export class SwitcherBoilerCard extends LitElement {
     event.stopPropagation();
     event.preventDefault();
 
-    if (this._isEntityUnavailable(this.hass?.states?.[this.config.entity])) {
+    if (this._isEntityUnavailable(getEntityState(this.hass, this.config?.entity))) {
       return;
     }
 
@@ -671,7 +687,7 @@ export class SwitcherBoilerCard extends LitElement {
     event.preventDefault();
 
     if (
-      this._isEntityUnavailable(this.hass?.states?.[this.config.entity]) ||
+      this._isEntityUnavailable(getEntityState(this.hass, this.config?.entity)) ||
       !isValidTimerMinutes(this.timerValue)
     ) {
       return;

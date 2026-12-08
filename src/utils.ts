@@ -23,15 +23,28 @@ export const DEFAULT_COLD_THRESHOLD = 20;
 export const DEFAULT_HOT_THRESHOLD = 50;
 export const COLD_THRESHOLD_COLOR = "var(--blue-color, #2196f3)";
 
+function resolveThreshold(value: unknown, fallback: number): number {
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : fallback;
+  }
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  }
+  return fallback;
+}
+
 export function computeThresholdColor(
   value: number,
-  coldThreshold = DEFAULT_COLD_THRESHOLD,
-  hotThreshold = DEFAULT_HOT_THRESHOLD
+  coldThreshold: number = DEFAULT_COLD_THRESHOLD,
+  hotThreshold: number = DEFAULT_HOT_THRESHOLD
 ): string {
-  if (value <= coldThreshold) {
+  const cold = resolveThreshold(coldThreshold, DEFAULT_COLD_THRESHOLD);
+  const hot = resolveThreshold(hotThreshold, DEFAULT_HOT_THRESHOLD);
+  if (value <= cold) {
     return COLD_THRESHOLD_COLOR;
   }
-  if (value <= hotThreshold) {
+  if (value <= hot) {
     return "var(--orange-color, #ff6f22)";
   }
   return "var(--red-color, #f44336)";
@@ -301,15 +314,15 @@ export function formatSensorReading(
     !stateObj ||
     typeof stateObj.state !== "string" ||
     stateObj.state === "unknown" ||
-    stateObj.state === "unavailable"
+    stateObj.state === "unavailable" ||
+    stateObj.state.trim() === ""
   ) {
     return null;
   }
   const unit = stateObj.attributes?.unit_of_measurement ?? "";
-  const formattedState =
-    stateObj.state.trim() !== "" && Number.isFinite(Number(stateObj.state))
-      ? String(Number(stateObj.state))
-      : stateObj.state;
+  const formattedState = Number.isFinite(Number(stateObj.state))
+    ? String(Number(stateObj.state))
+    : stateObj.state;
   return `${formattedState}${unit}`;
 }
 
@@ -371,6 +384,8 @@ const pendingByCallService = new WeakMap<
   Set<string>
 >();
 
+const SERVICE_LOCK_TIMEOUT_MS = 10_000;
+
 export function callBoilerServiceOnce(
   hass: HomeAssistant,
   domain: string,
@@ -390,7 +405,11 @@ export function callBoilerServiceOnce(
   const result = hass.callService(domain, service, serviceData) as unknown;
   if (result && typeof (result as Promise<unknown>).then === "function") {
     pending.add(entityId);
+    const timeoutId = setTimeout(() => {
+      pending.delete(entityId);
+    }, SERVICE_LOCK_TIMEOUT_MS);
     const clear = () => {
+      clearTimeout(timeoutId);
       pending.delete(entityId);
     };
     (result as Promise<unknown>).then(clear, clear);
