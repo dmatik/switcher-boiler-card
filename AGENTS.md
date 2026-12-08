@@ -24,7 +24,7 @@ Use the `.agents/skills/home-assistant-card/SKILL.md` skill when creating, modif
   - Preserve `ensureTileElementsLoaded()` (which calls `window.loadCardHelpers()` and `customElements.whenDefined` with a timeout guard) so the card renders reliably even on views without core Tile cards.
 - **Visual Editor** (`src/editor.ts`):
   - Uses Home Assistant `ha-form` schemas (`entity`, `text`, `icon`, `ui_color`, `boolean`, etc.) and dispatches `config-changed` events with the updated config.
-  - Keep `src/localize.ts` in sync when adding or renaming editor fields/options.
+  - Keep `src/translations/*.json` and `src/localize.ts` in sync when adding or renaming editor fields/options.
 - **Styles**: Separated into `src/card.styles.ts`, `src/editor.styles.ts`, and `src/more-info-dialog.styles.ts`.
 
 ## Testing & Local HA Dev
