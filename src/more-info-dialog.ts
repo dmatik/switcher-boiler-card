@@ -200,7 +200,7 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
             <div class="boiler-tank">
               <svg
                 class="boiler-svg"
-                viewBox="0 0 200 230"
+                viewBox="18 0 164 230"
                 preserveAspectRatio="none"
                 aria-hidden="true"
               >
