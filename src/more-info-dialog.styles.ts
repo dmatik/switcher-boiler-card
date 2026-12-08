@@ -156,13 +156,19 @@ export default css`
     }
   }
 
+  .boiler-heater-glow {
+    stroke: var(--state-light-active-color, var(--amber-color, #ffc107));
+    opacity: 0;
+    transition: opacity 250ms ease;
+  }
+
   .boiler-heater-shadow {
     stroke: rgba(0, 0, 0, 0.22);
   }
 
   .boiler-heater-coil {
     stroke: rgba(255, 255, 255, 0.55);
-    transition: stroke 250ms ease, filter 250ms ease;
+    transition: stroke 250ms ease;
   }
 
   .boiler-heater-base {
@@ -170,11 +176,12 @@ export default css`
     transition: fill 250ms ease;
   }
 
+  .boiler-heater.heating .boiler-heater-glow {
+    opacity: 0.9;
+  }
+
   .boiler-heater.heating .boiler-heater-coil {
     stroke: var(--state-light-active-color, var(--amber-color, #ffc107));
-    filter: drop-shadow(
-      0 0 8px var(--state-light-active-color, var(--amber-color, #ffc107))
-    );
   }
 
   .boiler-heater.heating .boiler-heater-base {

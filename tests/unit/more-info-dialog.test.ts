@@ -349,6 +349,14 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
       dialog.shadowRoot!.querySelector(".boiler-heater") as SVGElement;
 
     expect(heater().classList.contains("heating")).toBe(false);
+    const glowFilter = dialog.shadowRoot!.querySelector(
+      "filter#boiler-heater-glow"
+    );
+    expect(glowFilter).not.toBeNull();
+    expect(glowFilter?.getAttribute("filterUnits")).toBe("userSpaceOnUse");
+    expect(glowFilter?.querySelector("feGaussianBlur")).not.toBeNull();
+    const glowPath = dialog.shadowRoot!.querySelector(".boiler-heater-glow");
+    expect(glowPath?.getAttribute("filter")).toBe("url(#boiler-heater-glow)");
 
     dialog.hass = createMockHass({
       states: {
