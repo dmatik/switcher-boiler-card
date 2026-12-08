@@ -8,6 +8,7 @@ export type LocalizeKey =
   | "current"
   | "power"
   | "temperature"
+  | "state"
   | "on_state_content"
   | "off_state_content"
   | "short_format_option"
@@ -40,6 +41,7 @@ const FALLBACKS: Record<string, Record<LocalizeKey, string>> = {
     current: "Current",
     power: "Power",
     temperature: "Temperature",
+    state: "State",
     on_state_content: "State content - On",
     off_state_content: "State content - Off",
     short_format_option: "Short (15 min / 45 sec / 1:05)",
@@ -71,6 +73,7 @@ const FALLBACKS: Record<string, Record<LocalizeKey, string>> = {
     current: "זרם",
     power: "הספק",
     temperature: "טמפרטורה",
+    state: "מצב",
     on_state_content: "תוכן המצב - פעיל",
     off_state_content: "תוכן המצב - כבוי",
     short_format_option: "קצר (15 דק׳ / 45 שנ׳ / 1:05)",
@@ -172,6 +175,15 @@ export function localizeField(
           "ui.dialogs.entity_registry.editor.device_classes.sensor.temperature"
         ) ||
         getFallback("temperature", hass)
+      );
+    case "state":
+      return (
+        haLocalize(
+          hass,
+          "ui.components.entity.entity-state-content-picker.state"
+        ) ||
+        haLocalize(hass, "ui.panel.lovelace.editor.card.generic.state") ||
+        getFallback("state", hass)
       );
     case "on_state_content": {
       const stateContent = haLocalize(

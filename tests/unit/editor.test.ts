@@ -118,6 +118,9 @@ describe("SwitcherBoilerCardEditor", () => {
     const contentForm = editor.shadowRoot!.querySelector(
       'ha-expansion-panel[data-section="content"] ha-form'
     ) as SchemaForm;
+    const buttonsForm = editor.shadowRoot!.querySelector(
+      'ha-expansion-panel[data-section="content"] ha-form.show-buttons-form'
+    ) as SchemaForm;
 
     const bySensorName = (name: string) =>
       sensorsForm.schema.find((f) => f.name === name);
@@ -143,11 +146,34 @@ describe("SwitcherBoilerCardEditor", () => {
     expect(bySensorName("power")?.selector).toEqual({
       entity: { domain: ["sensor"], device_class: ["power"] },
     });
-    expect(byContentName("show_buttons")?.selector).toEqual({ boolean: {} });
+    expect(buttonsForm.schema).toEqual([
+      { name: "show_buttons", selector: { boolean: {} } },
+    ]);
+    const contentChildren = Array.from(
+      editor.shadowRoot!.querySelector(
+        'ha-expansion-panel[data-section="content"] .panel-content'
+      )!.children
+    );
+    expect(contentChildren.indexOf(buttonsForm)).toBeGreaterThan(
+      contentChildren.indexOf(
+        editor.shadowRoot!.querySelector(
+          'ha-expansion-panel[data-section="content"] .timer-values'
+        )!
+      )
+    );
 
     const baseContentNames = contentForm.schema.map((f) => f.name);
-    expect(baseContentNames).toEqual(["name", "icon", "color", "show_buttons"]);
+    expect(baseContentNames).toEqual([
+      "name",
+      "icon",
+      "color",
+      "on_state_content",
+      "off_state_content",
+    ]);
     expect(contentForm.schema.some((f) => f.type === "grid")).toBe(false);
+
+    const baseOnSelector = byContentName("on_state_content")?.selector?.select;
+    expect(baseOnSelector.options).toEqual([{ value: "state", label: "State" }]);
 
     // Populate shutdown_time, power, and icon_sensor -> state content & display fields appear in Content
     editor.setConfig(
@@ -161,12 +187,16 @@ describe("SwitcherBoilerCardEditor", () => {
     await editor.updateComplete;
 
     const withSensors = contentForm.schema.map((f) => f.name);
-    expect(withSensors).toContain("shutdown_time_format");
-    expect(withSensors).not.toContain("auto_off_time_format");
-    expect(withSensors).toContain("temp_resolution");
-    expect(withSensors).toContain("color_thresholds");
-    expect(withSensors).toContain("on_state_content");
-    expect(withSensors).toContain("off_state_content");
+    expect(withSensors).toEqual([
+      "name",
+      "icon",
+      "color",
+      "on_state_content",
+      "off_state_content",
+      "shutdown_time_format",
+      "color_thresholds",
+      "temp_resolution",
+    ]);
     expect(contentForm.schema.some((f) => f.type === "grid")).toBe(false);
     expect(sensorsForm.schema.map((f) => f.name)).toEqual([
       "shutdown_time",
@@ -183,6 +213,7 @@ describe("SwitcherBoilerCardEditor", () => {
       mode: "dropdown",
     });
     expect(onSelector.options.map((o: { value: string }) => o.value)).toEqual([
+      "state",
       "shutdown_time",
       "power",
       "temperature",
@@ -239,6 +270,67 @@ describe("SwitcherBoilerCardEditor", () => {
     expect(events).toHaveLength(1);
     expect(events[0].config.on_state_content).toEqual(["shutdown_time"]);
     expect(events[0].config.off_state_content).toEqual(["auto_off"]);
+  });
+
+  it("defaults state content fields to ['state'] and prevents removing the last remaining item", async () => {
+    const editor = await mountEditor({
+      power: DEFAULT_POWER_ENTITY,
+      on_state_content: [],
+    });
+
+    expect(editor._config.on_state_content).toEqual(["state"]);
+    expect(editor._config.off_state_content).toEqual(["state"]);
+
+    const events: Array<{ config: Record<string, unknown> }> = [];
+    editor.addEventListener("config-changed", (e: Event) => {
+      events.push((e as CustomEvent).detail);
+    });
+
+    const haForm = editor.shadowRoot!.querySelector("ha-form")!;
+
+    // Removing 'state' when another option is selected is allowed
+    haForm.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: {
+          value: {
+            ...editor._config,
+            on_state_content: ["power"],
+          },
+        },
+      })
+    );
+    expect(events[0].config.on_state_content).toEqual(["power"]);
+
+    // Removing the last remaining item (or clearing the last selected sensor) falls back to ['state']
+    haForm.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: {
+          value: {
+            ...editor._config,
+            on_state_content: [],
+            off_state_content: [],
+          },
+        },
+      })
+    );
+    expect(events[1].config.on_state_content).toEqual(["state"]);
+    expect(events[1].config.off_state_content).toEqual(["state"]);
+    expect(editor._config.on_state_content).toEqual(["state"]);
+    expect(editor._config.off_state_content).toEqual(["state"]);
+
+    // Clearing the only selected sensor from the Sensors panel falls back to ['state']
+    haForm.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: {
+          value: {
+            ...editor._config,
+            power: "",
+            on_state_content: ["power"],
+          },
+        },
+      })
+    );
+    expect(events[2].config.on_state_content).toEqual(["state"]);
   });
 
   it("emits config-changed with sorted timer_values when checkboxes are toggled", async () => {
@@ -361,6 +453,16 @@ describe("SwitcherBoilerCardEditor", () => {
     await editor.updateComplete;
     editor.requestUpdate();
     await editor.updateComplete;
+    const contentForm = editor.shadowRoot!.querySelector(
+      'ha-expansion-panel[data-section="content"] ha-form'
+    ) as unknown as { schema: Array<{ name: string; selector?: { select?: { options: Array<{ value: string; label: string }> } } }> };
+    const onStateField = contentForm.schema.find(
+      (f) => f.name === "on_state_content"
+    );
+    expect(onStateField?.selector?.select?.options[0]).toEqual({
+      value: "state",
+      label: "מצב",
+    });
     expect(
       editor.shadowRoot!.querySelector(".timer-values-label")?.textContent?.trim()
     ).toBe("ערכי טיימר (דקות) (Optional)");

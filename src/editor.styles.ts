@@ -37,5 +37,9 @@ export default css`
     margin-bottom: 8px;
     margin-inline: 6px;
   }
+  .show-buttons-form {
+    display: block;
+    margin-top: 24px;
+  }
 
 `;

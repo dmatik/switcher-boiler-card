@@ -92,8 +92,8 @@ The card can be fully configured from HA UI Editor.
 | `current`            | Electric current sensor entity (`device_class: current`).                             | no                               |                                 |
 | `power`              | Power consumption sensor entity (`device_class: power`).                              | no                               |                                 |
 | `icon_sensor`        | Icon Sensor entity. Displayed when Switcher is On and Off. Must be numeric.           | no                               |                                 |
-| `on_state_content`   | Ordered list of fields to display when On (`shutdown_time`, `auto_off`, `current`, `power`, `temperature`). Falls back to `On` when empty. | no | `[]` |
-| `off_state_content`  | Ordered list of fields to display when Off (`shutdown_time`, `auto_off`, `current`, `power`, `temperature`). Falls back to `Off` when empty. | no | `[]` |
+| `on_state_content`   | Ordered list of fields to display when On (`state`, `shutdown_time`, `auto_off`, `current`, `power`, `temperature`). Falls back to `On` when omitted or empty. | no | `["state"]` |
+| `off_state_content`  | Ordered list of fields to display when Off (`state`, `shutdown_time`, `auto_off`, `current`, `power`, `temperature`). Falls back to `Off` when omitted or empty. | no | `["state"]` |
 | `color_thresholds`   | temperature color thresholds for icon sensor.                                         | no                               | false                           |
 | `cold_threshold`     | Cold threshold upper limit.                                                           | no                               | 20                              |
 | `hot_threshold`      | Hot threshold lower limit.                                                            | no                               | 50                              |

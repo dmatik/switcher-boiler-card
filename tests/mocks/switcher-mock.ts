@@ -92,6 +92,7 @@ const LOCALIZATIONS: Record<string, string> = {
   "ui.panel.lovelace.editor.card.generic.entity": "Entity",
   "ui.panel.lovelace.editor.card.generic.name": "Name",
   "ui.panel.lovelace.editor.card.generic.icon": "Icon",
+  "ui.panel.lovelace.editor.card.generic.state": "State",
   "ui.dialogs.more_info_control.history": "History",
   "ui.dialogs.more_info_control.settings": "Settings",
   "ui.dialogs.more_info_control.related": "Related",
