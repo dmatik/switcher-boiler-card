@@ -1381,24 +1381,6 @@ describe("SwitcherBoilerCard", () => {
       ).toBe("Off");
     });
 
-    it("applies compact class on icon-sensor when temperature string has 5+ chars", async () => {
-      const card = await mountCard(
-        {
-          icon_sensor: DEFAULT_TEMP_ENTITY,
-          temp_resolution: 1,
-        },
-        {
-          states: {
-            [DEFAULT_TEMP_ENTITY]: makeEntity(DEFAULT_TEMP_ENTITY, "120.5"),
-          },
-        }
-      );
-
-      const iconSensor = card.shadowRoot!.querySelector(".icon-sensor");
-      expect(iconSensor?.textContent).toBe("120.5°");
-      expect(iconSensor?.classList.contains("compact")).toBe(true);
-    });
-
     it("rejects booleans and arrays in timer_values normalization", async () => {
       const card = await mountCard({
         timer_values: [true, false, null, [30], "45"] as unknown as string[],

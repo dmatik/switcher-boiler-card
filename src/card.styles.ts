@@ -87,19 +87,10 @@ export default css`
   .icon-sensor.resolution-0 {
     font-size: 18px;
   }
-  .icon-sensor.resolution-0.compact {
-    font-size: 14px;
-  }
   .icon-sensor.resolution-1 {
     font-size: 15px;
   }
-  .icon-sensor.resolution-1.compact {
-    font-size: 11px;
-  }
   .icon-sensor.resolution-2 {
     font-size: 12px;
-  }
-  .icon-sensor.resolution-2.compact {
-    font-size: 9px;
   }
 `;

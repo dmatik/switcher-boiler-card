@@ -7,7 +7,20 @@
 
 <a href="https://www.buymeacoffee.com/bg7MaEJHc" target="_blank"><img src="https://www.buymeacoffee.com/assets/img/custom_images/white_img.png" alt="Buy Me A Coffee" style="height: auto !important;width: auto !important;" ></a>
 
-![alt text](https://github.com/dmatik/switcher-boiler-card/blob/main/images/switcher_boiler_card.png "Switcher Boiler Card")
+<table>
+  <tr>
+    <th align="center">Dashboard Card</th>
+    <th align="center">More-Info Popup</th>
+  </tr>
+  <tr>
+    <td align="center" valign="middle">
+      <img src="images/switcher_boiler_card.png" alt="Switcher Boiler Card" width="256" />
+    </td>
+    <td align="center" valign="middle">
+      <img src="images/switcher_popup.png" alt="Switcher Boiler More-Info Popup" width="320" />
+    </td>
+  </tr>
+</table>
 
 ## What is switcher-boiler-card ?
 
@@ -71,7 +84,7 @@ _or_
 ### UI Editor
 The card can be fully configured from HA UI Editor.
 
-![alt text](https://github.com/dmatik/switcher-boiler-card/blob/main/images/switcher_editor.png "Switcher Boiler Card Editor")
+![Switcher Boiler Card Editor](images/switcher_editor.png "Switcher Boiler Card Editor")
 
 
 ### YAML configuration
