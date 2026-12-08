@@ -21,9 +21,11 @@ import {
   formatSensorReading,
   formatShutdownTime,
   formatUnit,
+  getEntityState,
   getNextTimerValue,
   getNormalizedTimerValues,
   isValidTimerMinutes,
+  remainingSeconds,
 } from "./utils";
 
 export class SwitcherBoilerCard extends LitElement {
@@ -79,14 +81,20 @@ export class SwitcherBoilerCard extends LitElement {
   }
 
   private _isTimestampShutdownTime(): boolean {
-    const entityId = this.config?.shutdown_time;
-    if (!entityId) return false;
-    const stateObj = this.hass?.states?.[entityId];
+    const stateObj = getEntityState(this.hass, this.config?.shutdown_time);
     return stateObj?.attributes?.device_class === "timestamp";
   }
 
+  private _hasActiveShutdownCountdown(): boolean {
+    if (!this._isTimestampShutdownTime()) return false;
+    const stateObj = getEntityState(this.hass, this.config?.shutdown_time);
+    if (!stateObj) return false;
+    const remaining = remainingSeconds(stateObj.state, this._now);
+    return remaining !== null && remaining > 0;
+  }
+
   private _syncTickTimer(): void {
-    if (this._isTimestampShutdownTime()) {
+    if (this.isConnected && this._hasActiveShutdownCountdown()) {
       this._startTickTimer();
     } else {
       this._stopTickTimer();
@@ -95,7 +103,6 @@ export class SwitcherBoilerCard extends LitElement {
 
   private _startTickTimer(): void {
     if (this._tickInterval !== undefined) return;
-    this._now = Date.now();
     this._tickInterval = window.setInterval(() => {
       this._now = Date.now();
     }, 1000);
@@ -307,7 +314,7 @@ export class SwitcherBoilerCard extends LitElement {
     }
 
     const { name, icon, entity } = this.config;
-    const entityState = this.hass.states[entity];
+    const entityState = getEntityState(this.hass, entity);
     if (!entityState) {
       return html`
         <hui-warning>Entity not found: ${entity}</hui-warning>
@@ -326,18 +333,20 @@ export class SwitcherBoilerCard extends LitElement {
     const isOn = !isUnavailable && entityState.state === "on";
     const displayIcon = icon || entityState.attributes?.icon || "mdi:waves";
 
-    const iconSensorRawState = this.config.icon_sensor
-      ? this.hass.states[this.config.icon_sensor]?.state
-      : undefined;
+    const iconSensorState = getEntityState(this.hass, this.config.icon_sensor);
+    const iconSensorRawState = iconSensorState?.state;
     const iconSensorValue =
       typeof iconSensorRawState === "string" && iconSensorRawState.trim() !== ""
         ? Number(iconSensorRawState)
         : NaN;
     const isIconSensor = Boolean(
-      this.config.icon_sensor &&
-        this.hass.states[this.config.icon_sensor] &&
-        Number.isFinite(iconSensorValue)
+      iconSensorState && Number.isFinite(iconSensorValue)
     );
+    const formattedIconTemp = isIconSensor
+      ? tempResolution === 0
+        ? Math.round(iconSensorValue).toString()
+        : iconSensorValue.toFixed(tempResolution)
+      : "";
 
     const tileColor = isUnavailable
       ? "var(--state-unavailable-color)"
@@ -368,9 +377,10 @@ export class SwitcherBoilerCard extends LitElement {
     );
     const fixedInfoHeight =
       this.layout === "grid" && this.config.grid_options?.rows !== "auto";
-    const iconAccessibleLabel = this.config.icon_sensor
-      ? this.hass.states[this.config.icon_sensor]?.attributes?.friendly_name ||
-        displayName
+    const iconBaseLabel =
+      iconSensorState?.attributes?.friendly_name || displayName;
+    const iconAccessibleLabel = isIconSensor
+      ? `${iconBaseLabel}: ${formattedIconTemp}°`
       : displayName;
     const timerDurationLabel = formatUnit(
       Number(this.timerValue),
@@ -399,11 +409,7 @@ export class SwitcherBoilerCard extends LitElement {
             @action=${this._handleIconAction}
           >
             ${isIconSensor
-              ? this._renderIconSensor(
-                  resolutionClass,
-                  iconSensorValue,
-                  tempResolution
-                )
+              ? this._renderIconSensor(resolutionClass, formattedIconTemp)
               : html`
                   <ha-state-icon
                     slot="icon"
@@ -481,14 +487,8 @@ export class SwitcherBoilerCard extends LitElement {
 
   private _renderIconSensor(
     resolutionClass: string,
-    iconSensorValue: number,
-    tempResolution: number
+    displayValue: string
   ): TemplateResult {
-    const displayValue =
-      tempResolution === 0
-        ? Math.round(iconSensorValue).toString()
-        : iconSensorValue.toFixed(tempResolution);
-
     return html`<span slot="icon" class="icon-sensor ${resolutionClass}">${displayValue}°</span>`;
   }
 

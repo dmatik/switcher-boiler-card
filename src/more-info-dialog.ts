@@ -23,6 +23,7 @@ import {
   formatSensorReading,
   formatShutdownTime,
   formatUnit,
+  getEntityState,
   isValidTimerMinutes,
   trimTrailingDecimalZeros,
 } from "./utils";
@@ -103,7 +104,7 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
       return;
     }
 
-    const entityState = this.hass.states[this.config.entity];
+    const entityState = getEntityState(this.hass, this.config.entity);
     if (!entityState) {
       this._wasHeating = null;
       this._stopBubbling();
@@ -157,7 +158,7 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
     }
 
     const entityId = this.config.entity;
-    const entityState = this.hass.states[entityId];
+    const entityState = getEntityState(this.hass, entityId);
     if (!entityState) {
       return nothing;
     }
@@ -453,11 +454,10 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
   }
 
   private _getTemperatureDisplay(): TemperatureDisplay | null {
-    const entityId = this.config.icon_sensor;
-    if (!entityId) return null;
-    const stateObj = this.hass.states[entityId];
+    const stateObj = getEntityState(this.hass, this.config.icon_sensor);
     if (
       !stateObj ||
+      typeof stateObj.state !== "string" ||
       stateObj.state === "unknown" ||
       stateObj.state === "unavailable" ||
       stateObj.state.trim() === ""
@@ -475,9 +475,10 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
         ? Math.round(numericValue).toString()
         : numericValue.toFixed(tempResolution);
     const unit = stateObj.attributes?.unit_of_measurement || "°";
-    const ariaLabel =
+    const baseLabel =
       stateObj.attributes?.friendly_name ||
       localizeField(this.hass, "temperature");
+    const ariaLabel = `${baseLabel}: ${formattedValue}${unit}`;
 
     return {
       numericValue,
@@ -494,7 +495,7 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
       const entityId = this.config[configKey];
       if (!entityId) continue;
 
-      const stateObj = this.hass.states[entityId];
+      const stateObj = getEntityState(this.hass, entityId);
       if (!stateObj) continue;
 
       const label = localizeField(this.hass, labelKey);
@@ -511,27 +512,28 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
     entityId: string,
     stateObj: HassEntity
   ): string {
+    const rawState = typeof stateObj.state === "string" ? stateObj.state : "";
     if (configKey === "shutdown_time") {
-      return formatShutdownTime(this.hass, this.config, this.now) || stateObj.state;
+      return formatShutdownTime(this.hass, this.config, this.now) || rawState;
     }
     if (configKey === "auto_off") {
       return (
         formatAutoOff(this.hass, entityId, this.config.auto_off_time_format) ||
         this.hass.formatEntityState?.(stateObj) ||
-        stateObj.state
+        rawState
       );
     }
     if (configKey === "current") {
       const formatted =
         this.hass.formatEntityState?.(stateObj) ||
         formatSensorReading(this.hass, entityId) ||
-        stateObj.state;
+        rawState;
       return trimTrailingDecimalZeros(formatted);
     }
     return (
       this.hass.formatEntityState?.(stateObj) ||
       formatSensorReading(this.hass, entityId) ||
-      stateObj.state
+      rawState
     );
   }
 
@@ -564,7 +566,7 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
   }
 
   private _isEntityUnavailable(): boolean {
-    const state = this.hass?.states?.[this.config.entity]?.state;
+    const state = getEntityState(this.hass, this.config.entity)?.state;
     return state === "unavailable" || state === "unknown";
   }
 
