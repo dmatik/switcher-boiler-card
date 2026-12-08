@@ -695,4 +695,85 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
       dialog.remove();
     }
   });
+
+  it("clears bubble timer and state on close and disconnect mid-burst", async () => {
+    vi.useFakeTimers();
+    try {
+      const dialog = await mountDialog(
+        {},
+        {
+          states: {
+            [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "off"),
+          },
+        }
+      );
+
+      dialog.hass = {
+        ...dialog.hass,
+        states: {
+          ...dialog.hass.states,
+          [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on"),
+        },
+      };
+      await dialog.updateComplete;
+      expect(dialog.shadowRoot!.querySelector(".boiler-bubbles")).not.toBeNull();
+
+      // Closing mid-burst clears bubbles
+      dialog.open = false;
+      await dialog.updateComplete;
+      expect(dialog["_bubbling"]).toBe(false);
+
+      // Reopen and trigger burst, then disconnect mid-burst
+      dialog.hass = {
+        ...dialog.hass,
+        states: {
+          ...dialog.hass.states,
+          [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "off"),
+        },
+      };
+      dialog.open = true;
+      await dialog.updateComplete;
+
+      dialog.hass = {
+        ...dialog.hass,
+        states: {
+          ...dialog.hass.states,
+          [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on"),
+        },
+      };
+      await dialog.updateComplete;
+      expect(dialog["_bubbling"]).toBe(true);
+
+      dialog.remove();
+      expect(dialog["_bubbling"]).toBe(false);
+      expect(dialog["_wasHeating"]).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("adds title, wraps chip value in <bdi>, and localizes unavailable shutdown_time", async () => {
+    const dialog = await mountDialog(
+      { shutdown_time: DEFAULT_SHUTDOWN_TIME_ENTITY },
+      {
+        states: {
+          [DEFAULT_SHUTDOWN_TIME_ENTITY]: makeEntity(
+            DEFAULT_SHUTDOWN_TIME_ENTITY,
+            "unavailable"
+          ),
+        },
+      }
+    );
+    dialog.hass = {
+      ...dialog.hass,
+      formatEntityState: (stateObj) =>
+        stateObj.state === "unavailable" ? "לא זמין" : stateObj.state,
+    };
+    await dialog.updateComplete;
+
+    const chip = dialog.shadowRoot!.querySelector(".sensor-chip");
+    const valueEl = dialog.shadowRoot!.querySelector(".sensor-chip-value");
+    expect(chip?.getAttribute("title")).toBe("Shutdown time: לא זמין");
+    expect(valueEl?.querySelector("bdi")?.textContent).toBe("לא זמין");
+  });
 });

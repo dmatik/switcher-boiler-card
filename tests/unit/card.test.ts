@@ -1483,5 +1483,85 @@ describe("SwitcherBoilerCard", () => {
         nativeMoreInfo.remove();
       }
     });
+
+    it("does not hijack Close (slot=headerNavigationIcon) in native more-info dialog", async () => {
+      const nativeMoreInfo = document.createElement("ha-more-info-dialog") as HTMLElement & {
+        closeDialog?: () => void;
+      };
+      const shadow = nativeMoreInfo.attachShadow({ mode: "open" });
+      const closeBtn = document.createElement("ha-icon-button");
+      closeBtn.setAttribute("slot", "headerNavigationIcon");
+      shadow.appendChild(closeBtn);
+      const closeDialog = vi.fn();
+      nativeMoreInfo.closeDialog = closeDialog;
+      document.body.appendChild(nativeMoreInfo);
+
+      try {
+        const card = await mountCard();
+        card.shadowRoot!.querySelector("ha-tile-container")?.dispatchEvent(
+          new CustomEvent("action", { detail: { action: "tap" } })
+        );
+        await card.updateComplete;
+        const dialog = card.shadowRoot!.querySelector(
+          "switcher-boiler-more-info-dialog"
+        ) as HTMLElement;
+
+        dialog.dispatchEvent(
+          new CustomEvent("open-native-more-info", {
+            bubbles: true,
+            composed: true,
+            detail: { entityId: DEFAULT_ENTITY_ID, view: "history" },
+          })
+        );
+        await Promise.resolve();
+        await card.updateComplete;
+
+        closeBtn.click();
+        expect(closeDialog).not.toHaveBeenCalled();
+        expect(card["_moreInfoOpen"]).toBe(false);
+      } finally {
+        nativeMoreInfo.remove();
+      }
+    });
+
+    it("cleanly stops retrying when ha-more-info-dialog is missing after 30 frames", async () => {
+      let nextFrame: FrameRequestCallback | undefined;
+      const rafSpy = vi
+        .spyOn(window, "requestAnimationFrame")
+        .mockImplementation((cb) => {
+          nextFrame = cb;
+          return 1;
+        });
+
+      try {
+        const card = await mountCard();
+        card.shadowRoot!.querySelector("ha-tile-container")?.dispatchEvent(
+          new CustomEvent("action", { detail: { action: "tap" } })
+        );
+        await card.updateComplete;
+        const dialog = card.shadowRoot!.querySelector(
+          "switcher-boiler-more-info-dialog"
+        ) as HTMLElement;
+
+        dialog.dispatchEvent(
+          new CustomEvent("open-native-more-info", {
+            bubbles: true,
+            composed: true,
+            detail: { entityId: DEFAULT_ENTITY_ID, view: "history" },
+          })
+        );
+        await Promise.resolve();
+
+        for (let i = 0; i < 31 && nextFrame; i++) {
+          const cb = nextFrame;
+          nextFrame = undefined;
+          cb(i * 16);
+        }
+
+        expect(card["_cleanupMoreInfoWatcher"]).toBeUndefined();
+      } finally {
+        rafSpy.mockRestore();
+      }
+    });
   });
 });

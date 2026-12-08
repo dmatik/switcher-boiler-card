@@ -92,7 +92,8 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
-    this._clearBubbleTimer();
+    this._stopBubbling();
+    this._wasHeating = null;
   }
 
   protected willUpdate(_changedProperties: PropertyValues): void {
@@ -396,6 +397,7 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
                       <button
                         type="button"
                         class="sensor-chip"
+                        title=${`${sensor.label}: ${sensor.value}`}
                         @click=${() =>
                           this._requestNativeMoreInfo(sensor.entityId)}
                       >
@@ -406,7 +408,9 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
                         ></ha-state-icon>
                         <span class="sensor-chip-info">
                           <span class="sensor-chip-label">${sensor.label}</span>
-                          <span class="sensor-chip-value">${sensor.value}</span>
+                          <span class="sensor-chip-value"
+                            ><bdi>${sensor.value}</bdi></span
+                          >
                         </span>
                       </button>
                     </li>
@@ -514,7 +518,11 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
   ): string {
     const rawState = typeof stateObj.state === "string" ? stateObj.state : "";
     if (configKey === "shutdown_time") {
-      return formatShutdownTime(this.hass, this.config, this.now) || rawState;
+      return (
+        formatShutdownTime(this.hass, this.config, this.now) ||
+        this.hass.formatEntityState?.(stateObj) ||
+        rawState
+      );
     }
     if (configKey === "auto_off") {
       return (
