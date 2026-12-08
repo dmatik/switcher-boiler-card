@@ -1,8 +1,21 @@
+import type { HassEntity } from "home-assistant-js-websocket";
 import type {
   EntityRegistryDisplayEntry,
   HomeAssistant,
   LovelaceCardConfig,
 } from "./types";
+
+/** Safe own-property lookup on `hass.states` to ignore Object.prototype keys. */
+export function getEntityState(
+  hass: HomeAssistant | undefined,
+  entityId: string | undefined
+): HassEntity | undefined {
+  if (!entityId || !hass?.states) return undefined;
+  if (!Object.prototype.hasOwnProperty.call(hass.states, entityId)) {
+    return undefined;
+  }
+  return hass.states[entityId];
+}
 
 export const DEFAULT_TIMER_VALUES = ["15", "30", "45", "60"];
 export const DEFAULT_STATE_CONTENT = "state";
@@ -107,14 +120,15 @@ export function discoverRelatedBoilerSensors(
       entry.device_id === deviceId &&
       entry.platform === SWITCHER_PLATFORM &&
       !entry.disabled_by &&
-      Boolean(hass.states?.[entry.entity_id])
+      Boolean(getEntityState(hass, entry.entity_id))
   );
 
   const discovered: Partial<Record<AutoSensorField, string>> = {};
   for (const { field, deviceClass, preferredKeys } of SENSOR_FIELD_MATCHERS) {
     const candidates = siblingSensors.filter(
       (entry) =>
-        hass.states[entry.entity_id]?.attributes?.device_class === deviceClass
+        getEntityState(hass, entry.entity_id)?.attributes?.device_class ===
+        deviceClass
     );
     if (candidates.length === 0) continue;
 
@@ -125,7 +139,12 @@ export function discoverRelatedBoilerSensors(
 }
 
 export function remainingSeconds(state: string, now: number): number | null {
-  if (!state || state === "unknown" || state === "unavailable") {
+  if (
+    typeof state !== "string" ||
+    !state ||
+    state === "unknown" ||
+    state === "unavailable"
+  ) {
     return null;
   }
   const timestamp = Date.parse(state);
@@ -199,8 +218,7 @@ export function formatShutdownTime(
   config: LovelaceCardConfig,
   now: number
 ): string {
-  const entityId = config.shutdown_time;
-  const stateObj = entityId ? hass?.states?.[entityId] : undefined;
+  const stateObj = getEntityState(hass, config.shutdown_time);
   if (!stateObj) return "";
   if (stateObj.attributes?.device_class === "timestamp") {
     const remaining = remainingSeconds(stateObj.state, now);
@@ -208,7 +226,11 @@ export function formatShutdownTime(
       ? formatDigital(remaining)
       : formatShort(remaining, hass);
   }
-  if (stateObj.state === "unknown" || stateObj.state === "unavailable") {
+  if (
+    typeof stateObj.state !== "string" ||
+    stateObj.state === "unknown" ||
+    stateObj.state === "unavailable"
+  ) {
     return "";
   }
   return stateObj.state;
@@ -235,10 +257,10 @@ export function formatAutoOff(
   entityId?: string,
   format?: string
 ): string | null {
-  if (!entityId) return null;
-  const stateObj = hass?.states?.[entityId];
+  const stateObj = getEntityState(hass, entityId);
   if (
     !stateObj ||
+    typeof stateObj.state !== "string" ||
     stateObj.state === "unknown" ||
     stateObj.state === "unavailable" ||
     stateObj.state.trim() === ""
@@ -263,6 +285,7 @@ export function formatAutoOff(
 }
 
 export function trimTrailingDecimalZeros(value: string): string {
+  if (typeof value !== "string") return "";
   return value.replace(
     /([.,]\d*?[1-9])0+(?=\s|$|[^\d])|([.,])0+(?=\s|$|[^\d])/g,
     "$1"
@@ -273,10 +296,10 @@ export function formatSensorReading(
   hass: HomeAssistant,
   entityId?: string
 ): string | null {
-  if (!entityId) return null;
-  const stateObj = hass?.states?.[entityId];
+  const stateObj = getEntityState(hass, entityId);
   if (
     !stateObj ||
+    typeof stateObj.state !== "string" ||
     stateObj.state === "unknown" ||
     stateObj.state === "unavailable"
   ) {

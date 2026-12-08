@@ -501,7 +501,7 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     );
 
     const tempBtn = dialog.shadowRoot!.querySelector(".boiler-temp-button");
-    expect(tempBtn?.getAttribute("aria-label")).toBe("טמפרטורת דוד");
+    expect(tempBtn?.getAttribute("aria-label")).toBe("טמפרטורת דוד: 42.0°");
 
     const buttons = dialog.shadowRoot!.querySelectorAll(
       "ha-control-button"
@@ -594,5 +594,26 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     expect(
       dialog.shadowRoot!.querySelector(".sensor-chip .sensor-chip-value")?.textContent
     ).toBe("11.2 A");
+  });
+
+  it("ignores Object.prototype entity IDs and non-string states without throwing", async () => {
+    const dialog = await mountDialog(
+      {
+        icon_sensor: "toString",
+        auto_off: "constructor",
+        current: DEFAULT_CURRENT_ENTITY,
+      },
+      {
+        states: {
+          [DEFAULT_CURRENT_ENTITY]: makeEntity(
+            DEFAULT_CURRENT_ENTITY,
+            null as unknown as string
+          ),
+        },
+      }
+    );
+
+    expect(dialog.shadowRoot!.querySelector(".boiler-temp-button")).toBeNull();
+    expect(dialog.shadowRoot!.querySelector(".sensors-grid")).not.toBeNull();
   });
 });

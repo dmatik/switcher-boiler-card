@@ -1163,7 +1163,7 @@ describe("SwitcherBoilerCard", () => {
       const iconEl = card.shadowRoot!.querySelector(
         "ha-tile-icon"
       ) as HTMLElement & { accessibleLabel: string };
-      expect(iconEl.accessibleLabel).toBe("חיישן טמפרטורה");
+      expect(iconEl.accessibleLabel).toBe("חיישן טמפרטורה: 42.0°");
 
       const buttons = card.shadowRoot!.querySelectorAll(
         "ha-control-button"
@@ -1285,6 +1285,98 @@ describe("SwitcherBoilerCard", () => {
       expect(
         card.shadowRoot!.querySelector("#state")?.textContent?.trim()
       ).toBe("11A");
+    });
+
+    it("does not start tick interval when shutdown_time is unknown/expired or after card removal", async () => {
+      vi.useFakeTimers();
+      const setIntervalSpy = vi.spyOn(window, "setInterval");
+      try {
+        vi.setSystemTime(new Date("2026-01-01T12:00:00Z"));
+        const card = await mountCard(
+          {
+            shutdown_time: DEFAULT_SHUTDOWN_TIME_ENTITY,
+          },
+          {
+            states: {
+              [DEFAULT_SHUTDOWN_TIME_ENTITY]: makeEntity(
+                DEFAULT_SHUTDOWN_TIME_ENTITY,
+                "unknown",
+                { device_class: "timestamp" }
+              ),
+            },
+          }
+        );
+
+        expect(setIntervalSpy).not.toHaveBeenCalled();
+
+        // Expired timestamp should also not start the interval
+        card.hass = createMockHass({
+          states: {
+            [DEFAULT_SHUTDOWN_TIME_ENTITY]: makeEntity(
+              DEFAULT_SHUTDOWN_TIME_ENTITY,
+              "2026-01-01T11:59:00Z",
+              { device_class: "timestamp" }
+            ),
+          },
+        });
+        await card.updateComplete;
+        expect(setIntervalSpy).not.toHaveBeenCalled();
+
+        // Future timestamp starts the interval
+        card.hass = createMockHass({
+          states: {
+            [DEFAULT_SHUTDOWN_TIME_ENTITY]: makeEntity(
+              DEFAULT_SHUTDOWN_TIME_ENTITY,
+              "2026-01-01T12:05:00Z",
+              { device_class: "timestamp" }
+            ),
+          },
+        });
+        await card.updateComplete;
+        expect(setIntervalSpy).toHaveBeenCalledTimes(1);
+
+        // Detach card and push another hass update -> must not restart interval
+        setIntervalSpy.mockClear();
+        card.remove();
+        card.hass = createMockHass({
+          states: {
+            [DEFAULT_SHUTDOWN_TIME_ENTITY]: makeEntity(
+              DEFAULT_SHUTDOWN_TIME_ENTITY,
+              "2026-01-01T12:10:00Z",
+              { device_class: "timestamp" }
+            ),
+          },
+        });
+        await card.updateComplete;
+        expect(setIntervalSpy).not.toHaveBeenCalled();
+      } finally {
+        setIntervalSpy.mockRestore();
+        vi.useRealTimers();
+      }
+    });
+
+    it("ignores Object.prototype entity IDs and non-string states without throwing", async () => {
+      const card = await mountCard(
+        {
+          auto_off: "toString",
+          power: "constructor",
+          icon_sensor: DEFAULT_TEMP_ENTITY,
+          off_state_content: ["auto_off", "power"],
+        },
+        {
+          states: {
+            [DEFAULT_TEMP_ENTITY]: makeEntity(
+              DEFAULT_TEMP_ENTITY,
+              null as unknown as string
+            ),
+          },
+        }
+      );
+
+      expect(card.shadowRoot!.querySelector(".icon-sensor")).toBeNull();
+      expect(
+        card.shadowRoot!.querySelector("#state")?.textContent?.trim()
+      ).toBe("Off");
     });
   });
 });
