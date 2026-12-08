@@ -3,6 +3,17 @@ import { css } from "lit";
 export default css`
   :host {
     --tile-color: var(--state-inactive-color);
+    --boiler-surface-bg: color-mix(
+      in srgb,
+      var(--control-button-background-color, var(--disabled-color, #9e9e9e))
+        calc(var(--control-button-background-opacity, 0.2) * 100%),
+      transparent
+    );
+    --boiler-surface-bg-hover: color-mix(
+      in srgb,
+      var(--control-button-background-color, var(--disabled-color, #9e9e9e)) 32%,
+      transparent
+    );
   }
 
   ha-adaptive-dialog,
@@ -64,10 +75,7 @@ export default css`
   .boiler-frame {
     padding: 12px;
     border-radius: 32px;
-    background-color: var(
-      --ha-color-fill-neutral-quiet-resting,
-      rgba(var(--rgb-primary-text-color, 0, 0, 0), 0.06)
-    );
+    background-color: var(--boiler-surface-bg);
   }
 
   .boiler-tank {
@@ -257,10 +265,7 @@ export default css`
     min-height: 48px;
     padding: 8px 10px;
     border-radius: var(--ha-border-radius-lg, 14px);
-    background-color: var(
-      --ha-color-fill-neutral-quiet-resting,
-      rgba(var(--rgb-primary-text-color, 0, 0, 0), 0.05)
-    );
+    background-color: var(--boiler-surface-bg);
     border: none;
     cursor: pointer;
     text-align: start;
@@ -270,10 +275,7 @@ export default css`
   }
 
   .sensor-chip:hover {
-    background-color: var(
-      --ha-color-fill-neutral-quiet-hover,
-      rgba(var(--rgb-primary-text-color, 0, 0, 0), 0.09)
-    );
+    background-color: var(--boiler-surface-bg-hover);
   }
 
   .sensor-chip:focus-visible {
