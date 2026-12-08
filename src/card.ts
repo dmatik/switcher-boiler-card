@@ -579,8 +579,7 @@ export class SwitcherBoilerCard extends LitElement {
       const isBackButton = path.some(
         (node) =>
           node instanceof HTMLElement &&
-          (node.localName === "ha-icon-button-prev" ||
-            node.getAttribute("slot") === "headerNavigationIcon")
+          node.localName === "ha-icon-button-prev"
       );
       if (!isBackButton) return;
 

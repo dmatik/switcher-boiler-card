@@ -397,4 +397,30 @@ test.describe("switcher-boiler-card E2E (Mock HA Harness)", () => {
     expect(events[0].config.auto_off).toBeUndefined();
     expect(events[0].config.icon_sensor).toBeUndefined();
   });
+
+  test("hides boiler bubbles animation when prefers-reduced-motion is reduce", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/tests/e2e/harness/index.html");
+    await page.evaluate(async () => {
+      window.__e2e.mountCard({ icon_sensor: "sensor.boiler_temperature" });
+      const card = document.querySelector("switcher-boiler-card") as HTMLElement & {
+        updateComplete: Promise<boolean>;
+      };
+      await card.updateComplete;
+      card.shadowRoot!
+        .querySelector("ha-tile-container")!
+        .dispatchEvent(new CustomEvent("action", { detail: { action: "tap" } }));
+    });
+
+    const card = page.locator("switcher-boiler-card");
+
+    const dialog = card.locator("switcher-boiler-more-info-dialog");
+    await expect(dialog.locator(".dialog-content")).toBeVisible();
+
+    await dialog.locator("ha-control-button.power").click();
+    await expect(dialog.locator(".state-value")).toHaveText("On");
+    await expect(dialog.locator(".boiler-bubbles")).toBeHidden();
+  });
 });

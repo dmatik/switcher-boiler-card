@@ -66,7 +66,7 @@ function getLanguage(hass?: HomeAssistant): string {
 
 function getFallback(key: LocalizeKey, hass?: HomeAssistant): string {
   const lang = getLanguage(hass);
-  if (lang in TRANSLATIONS) {
+  if (Object.prototype.hasOwnProperty.call(TRANSLATIONS, lang)) {
     return TRANSLATIONS[lang as SupportedLanguage][key];
   }
   return TRANSLATIONS.en[key];
@@ -87,7 +87,7 @@ export function localizeField(
 ): string {
   const lang = getLanguage(hass);
   if (
-    lang in PREFER_LOCAL_KEYS &&
+    Object.prototype.hasOwnProperty.call(PREFER_LOCAL_KEYS, lang) &&
     PREFER_LOCAL_KEYS[lang as SupportedLanguage]?.has(key)
   ) {
     return getFallback(key, hass);

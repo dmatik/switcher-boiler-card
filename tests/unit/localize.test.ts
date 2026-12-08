@@ -176,4 +176,19 @@ describe("localization", () => {
       expect(withOptional(emptyHass, "Power")).toBe("Power (Optional)");
     });
   });
+
+  describe("prototype key safety", () => {
+    it("falls back to English when hass.locale.language is an Object.prototype key", () => {
+      for (const protoLang of ["toString", "constructor"]) {
+        const protoHass = createMockHass({
+          language: protoLang,
+          localize: () => "",
+        });
+        expect(localizeField(protoHass, "power")).toBe("Power");
+        expect(localizeTimerAction(protoHass, "turn_on_timer", "15 min")).toBe(
+          "Turn on for 15 min"
+        );
+      }
+    });
+  });
 });
