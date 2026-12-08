@@ -100,7 +100,7 @@ export default css`
   .boiler-top-accent {
     position: absolute;
     inset: 0 0 auto 0;
-    height: 52px;
+    height: 23%;
     pointer-events: none;
     background: linear-gradient(
       to top,
@@ -192,6 +192,7 @@ export default css`
     cursor: pointer;
     direction: ltr;
     unicode-bidi: isolate;
+    white-space: nowrap;
     border-radius: var(--ha-border-radius-md, 8px);
     color: #ffffff;
     text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
@@ -364,6 +365,14 @@ export default css`
     .boiler-tank {
       width: 132px;
       height: 180px;
+    }
+
+    .boiler-temp-value {
+      font-size: 28px;
+    }
+
+    .boiler-temp-unit {
+      font-size: 13px;
     }
   }
 

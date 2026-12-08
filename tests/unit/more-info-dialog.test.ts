@@ -794,4 +794,71 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     expect(chip?.getAttribute("title")).toBe("Shutdown time: לא זמין");
     expect(valueEl?.querySelector("bdi")?.textContent).toBe("לא זמין");
   });
+
+  it("handles exact threshold boundaries, unavailable icon_sensor, and empty-string thresholds", async () => {
+    const dialog = await mountDialog(
+      {
+        icon_sensor: DEFAULT_TEMP_ENTITY,
+        cold_threshold: 25,
+        hot_threshold: 55,
+      },
+      {
+        states: {
+          [DEFAULT_TEMP_ENTITY]: makeEntity(DEFAULT_TEMP_ENTITY, "25", {
+            unit_of_measurement: "°C",
+          }),
+        },
+      }
+    );
+
+    const boilerVisual = () =>
+      dialog.shadowRoot!.querySelector(".boiler-visual") as HTMLElement;
+    const topAccent = () =>
+      dialog.shadowRoot!.querySelector(".boiler-top-accent");
+
+    // value === cold_threshold -> cold, no top accent
+    expect(topAccent()).toBeNull();
+    expect(boilerVisual().style.getPropertyValue("--boiler-accent-color")).toBe(
+      ""
+    );
+
+    // value === hot_threshold -> warm/orange accent
+    dialog.hass = createMockHass({
+      states: {
+        [DEFAULT_TEMP_ENTITY]: makeEntity(DEFAULT_TEMP_ENTITY, "55", {
+          unit_of_measurement: "°C",
+        }),
+      },
+    });
+    await dialog.updateComplete;
+    expect(topAccent()).not.toBeNull();
+    expect(boilerVisual().style.getPropertyValue("--boiler-accent-color")).toBe(
+      "var(--orange-color, #ff6f22)"
+    );
+
+    // unavailable icon_sensor -> no top accent
+    dialog.hass = createMockHass({
+      states: {
+        [DEFAULT_TEMP_ENTITY]: makeEntity(DEFAULT_TEMP_ENTITY, "unavailable"),
+      },
+    });
+    await dialog.updateComplete;
+    expect(topAccent()).toBeNull();
+
+    // empty-string thresholds fall back to defaults (20/50), so 18°C is cold
+    dialog.config = createMockConfig({
+      icon_sensor: DEFAULT_TEMP_ENTITY,
+      cold_threshold: "" as unknown as number,
+      hot_threshold: "" as unknown as number,
+    });
+    dialog.hass = createMockHass({
+      states: {
+        [DEFAULT_TEMP_ENTITY]: makeEntity(DEFAULT_TEMP_ENTITY, "18", {
+          unit_of_measurement: "°C",
+        }),
+      },
+    });
+    await dialog.updateComplete;
+    expect(topAccent()).toBeNull();
+  });
 });

@@ -1563,5 +1563,90 @@ describe("SwitcherBoilerCard", () => {
         rafSpy.mockRestore();
       }
     });
+
+    it("normalizes empty-string thresholds and ignores whitespace-only sensor readings", async () => {
+      const card = await mountCard(
+        {
+          icon_sensor: DEFAULT_TEMP_ENTITY,
+          color_thresholds: true,
+          cold_threshold: "" as unknown as number,
+          hot_threshold: "" as unknown as number,
+          power: DEFAULT_POWER_ENTITY,
+          off_state_content: ["power"],
+        },
+        {
+          states: {
+            [DEFAULT_TEMP_ENTITY]: makeEntity(DEFAULT_TEMP_ENTITY, "18", {
+              friendly_name: "Boiler Temp",
+              unit_of_measurement: "°C",
+            }),
+            [DEFAULT_POWER_ENTITY]: makeEntity(DEFAULT_POWER_ENTITY, "   ", {
+              unit_of_measurement: "W",
+            }),
+          },
+        }
+      );
+
+      expect(card.config.cold_threshold).toBe(20);
+      expect(card.config.hot_threshold).toBe(50);
+
+      const iconEl = card.shadowRoot!.querySelector(
+        "ha-tile-icon"
+      ) as HTMLElement & { accessibleLabel: string };
+      expect(iconEl.style.getPropertyValue("--tile-icon-color")).toBe(
+        "var(--blue-color, #2196f3)"
+      );
+      expect(iconEl.accessibleLabel).toBe("Boiler Temp: 18.0°C");
+      expect(
+        card.shadowRoot!.querySelector("#state")?.textContent?.trim()
+      ).toBe("Off");
+    });
+
+    it("prioritizes platform === 'switcher_kis' in getStubConfig even for renamed switches", () => {
+      const hass = createMockHass({
+        states: {
+          "switch.unrelated_plug": makeEntity("switch.unrelated_plug", "off"),
+          "switch.water_heater": makeEntity("switch.water_heater", "off"),
+        },
+        entities: {
+          "switch.unrelated_plug": {
+            entity_id: "switch.unrelated_plug",
+            device_id: "dev-other",
+            platform: "tplink",
+            disabled_by: null,
+          },
+          "switch.water_heater": {
+            entity_id: "switch.water_heater",
+            device_id: "dev-boiler",
+            platform: "switcher_kis",
+            disabled_by: null,
+          },
+        },
+      });
+
+      const stub = SwitcherBoilerCard.getStubConfig(hass);
+      expect(stub.entity).toBe("switch.water_heater");
+    });
+
+    it("releases service lock after 10s safety timeout if callService promise hangs", async () => {
+      vi.useFakeTimers();
+      try {
+        const callService = vi.fn(() => new Promise<void>(() => {}));
+        const card = await mountCard({}, { callService });
+        const powerBtn = card.shadowRoot!.querySelectorAll(
+          "ha-control-button"
+        )[0] as HTMLElement;
+
+        powerBtn.click();
+        powerBtn.click();
+        expect(callService).toHaveBeenCalledTimes(1);
+
+        await vi.advanceTimersByTimeAsync(10_000);
+        powerBtn.click();
+        expect(callService).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

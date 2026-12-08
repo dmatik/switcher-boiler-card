@@ -1,5 +1,6 @@
 import { html, LitElement } from "lit";
 import { property, state } from "lit/decorators.js";
+import { live } from "lit/directives/live.js";
 import styles from "./editor.styles";
 import { localizeField, type LocalizeKey, withOptional } from "./localize";
 import type { HomeAssistant, LovelaceCardConfig } from "./types";
@@ -23,6 +24,40 @@ const STATE_CONTENT_FIELDS: Array<{
   { configKey: "icon_sensor", optionKey: "temperature" },
 ];
 
+const ENTITY_SCHEMA = [
+  { name: "entity", selector: { entity: { domain: ["switch"] } } },
+];
+
+const SENSORS_SCHEMA = [
+  {
+    name: "shutdown_time",
+    selector: { entity: { domain: ["sensor"], device_class: ["timestamp"] } },
+  },
+  {
+    name: "auto_off",
+    selector: { entity: { domain: ["sensor"], device_class: ["duration"] } },
+  },
+  {
+    name: "current",
+    selector: { entity: { domain: ["sensor"], device_class: ["current"] } },
+  },
+  {
+    name: "power",
+    selector: { entity: { domain: ["sensor"], device_class: ["power"] } },
+  },
+  { name: "icon_sensor", selector: { entity: { domain: ["sensor"] } } },
+];
+
+const BUTTONS_SCHEMA = [{ name: "show_buttons", selector: { boolean: {} } }];
+
+function coerceNumberOrDefault(value: unknown, defaultValue: number): number {
+  if (value === undefined || value === null || value === "") {
+    return defaultValue;
+  }
+  const num = Number(value);
+  return Number.isFinite(num) ? num : defaultValue;
+}
+
 const fireEvent = (
   node: HTMLElement,
   type: string,
@@ -42,6 +77,10 @@ const fireEvent = (
 
 export class SwitcherBoilerCardEditor extends LitElement {
   @state() _config: LovelaceCardConfig = {} as LovelaceCardConfig;
+  private _contentSchemaCache?: {
+    key: string;
+    schema: Array<Record<string, any>>;
+  };
 
   @property({ attribute: false }) public hass!: HomeAssistant;
 
@@ -63,9 +102,15 @@ export class SwitcherBoilerCardEditor extends LitElement {
         validKeys
       ),
       show_buttons: config.show_buttons ?? true,
-      cold_threshold: config.cold_threshold ?? DEFAULT_COLD_THRESHOLD,
-      hot_threshold: config.hot_threshold ?? DEFAULT_HOT_THRESHOLD,
-      temp_resolution: config.temp_resolution ?? 1,
+      cold_threshold: coerceNumberOrDefault(
+        config.cold_threshold,
+        DEFAULT_COLD_THRESHOLD
+      ),
+      hot_threshold: coerceNumberOrDefault(
+        config.hot_threshold,
+        DEFAULT_HOT_THRESHOLD
+      ),
+      temp_resolution: coerceNumberOrDefault(config.temp_resolution, 1),
       timer_values: getNormalizedTimerValues(config.timer_values),
     };
   }
@@ -98,33 +143,21 @@ export class SwitcherBoilerCardEditor extends LitElement {
     return filtered.length > 0 ? filtered : [DEFAULT_STATE_CONTENT];
   }
 
-  private _getEntitySchema() {
-    return [{ name: "entity", selector: { entity: { domain: ["switch"] } } }];
-  }
-
-  private _getSensorsSchema() {
-    return [
-      {
-        name: "shutdown_time",
-        selector: { entity: { domain: ["sensor"], device_class: ["timestamp"] } },
-      },
-      {
-        name: "auto_off",
-        selector: { entity: { domain: ["sensor"], device_class: ["duration"] } },
-      },
-      {
-        name: "current",
-        selector: { entity: { domain: ["sensor"], device_class: ["current"] } },
-      },
-      {
-        name: "power",
-        selector: { entity: { domain: ["sensor"], device_class: ["power"] } },
-      },
-      { name: "icon_sensor", selector: { entity: { domain: ["sensor"] } } },
-    ];
-  }
-
-  private _getContentSchema() {
+  _getContentSchema() {
+    const cacheKey = JSON.stringify([
+      this.hass?.locale?.language ?? "",
+      Boolean(this._config.shutdown_time),
+      Boolean(this._config.auto_off),
+      Boolean(this._config.current),
+      Boolean(this._config.power),
+      Boolean(this._config.icon_sensor),
+      Boolean(this._config.color_thresholds),
+      this._config.cold_threshold ?? DEFAULT_COLD_THRESHOLD,
+      this._config.hot_threshold ?? DEFAULT_HOT_THRESHOLD,
+    ]);
+    if (this._contentSchemaCache?.key === cacheKey) {
+      return this._contentSchemaCache.schema;
+    }
     const stateContentOptions = [
       {
         value: DEFAULT_STATE_CONTENT,
@@ -211,10 +244,14 @@ export class SwitcherBoilerCardEditor extends LitElement {
     if (this._config.icon_sensor) {
       schema.push({ name: "color_thresholds", selector: { boolean: {} } });
       if (this._config.color_thresholds) {
-        const cold = Number(
-          this._config.cold_threshold ?? DEFAULT_COLD_THRESHOLD
+        const cold = coerceNumberOrDefault(
+          this._config.cold_threshold,
+          DEFAULT_COLD_THRESHOLD
         );
-        const hot = Number(this._config.hot_threshold ?? DEFAULT_HOT_THRESHOLD);
+        const hot = coerceNumberOrDefault(
+          this._config.hot_threshold,
+          DEFAULT_HOT_THRESHOLD
+        );
         schema.push({
           type: "grid",
           name: "",
@@ -250,11 +287,8 @@ export class SwitcherBoilerCardEditor extends LitElement {
       });
     }
 
+    this._contentSchemaCache = { key: cacheKey, schema };
     return schema;
-  }
-
-  private _getButtonsSchema() {
-    return [{ name: "show_buttons", selector: { boolean: {} } }];
   }
 
   render() {
@@ -268,7 +302,7 @@ export class SwitcherBoilerCardEditor extends LitElement {
           data-section="entity"
           .hass=${this.hass}
           .data=${this._config}
-          .schema=${this._getEntitySchema()}
+          .schema=${ENTITY_SCHEMA}
           .computeLabel=${this._computeLabelCallback}
           @value-changed=${this._valueChanged}
         ></ha-form>
@@ -283,7 +317,7 @@ export class SwitcherBoilerCardEditor extends LitElement {
             <ha-form
               .hass=${this.hass}
               .data=${this._config}
-              .schema=${this._getSensorsSchema()}
+              .schema=${SENSORS_SCHEMA}
               .computeLabel=${this._computeLabelCallback}
               @value-changed=${this._valueChanged}
             ></ha-form>
@@ -309,7 +343,7 @@ export class SwitcherBoilerCardEditor extends LitElement {
               class="show-buttons-form"
               .hass=${this.hass}
               .data=${this._config}
-              .schema=${this._getButtonsSchema()}
+              .schema=${BUTTONS_SCHEMA}
               .computeLabel=${this._computeLabelCallback}
               @value-changed=${this._valueChanged}
             ></ha-form>
@@ -350,7 +384,7 @@ export class SwitcherBoilerCardEditor extends LitElement {
               <input
                 type="checkbox"
                 value="${option.value}"
-                ?checked=${selectedValues.includes(option.value)}
+                .checked=${live(selectedValues.includes(option.value))}
                 @change=${this._onTimerValueChanged}
               />
               ${option.label}
@@ -370,13 +404,13 @@ export class SwitcherBoilerCardEditor extends LitElement {
       ? [...currentValues, value]
       : currentValues.filter((v) => v !== value);
 
-    const sortedValues = updatedValues
-      .filter((v): v is string => v !== undefined) // Filter out undefined values
-      .sort((a, b) => parseInt(a) - parseInt(b));
+    const normalizedValues = getNormalizedTimerValues(
+      updatedValues.filter((v): v is string => v !== undefined)
+    );
 
     this._valueChanged(
       new CustomEvent("value-changed", {
-        detail: { value: { ...this._config, timer_values: sortedValues } },
+        detail: { value: { ...this._config, timer_values: normalizedValues } },
       })
     );
   }
@@ -413,23 +447,33 @@ export class SwitcherBoilerCardEditor extends LitElement {
       validKeys
     );
 
-    const prevCold = Number(
-      this._config?.cold_threshold ?? DEFAULT_COLD_THRESHOLD
+    const prevCold = coerceNumberOrDefault(
+      this._config?.cold_threshold,
+      DEFAULT_COLD_THRESHOLD
     );
-    const prevHot = Number(
-      this._config?.hot_threshold ?? DEFAULT_HOT_THRESHOLD
+    const prevHot = coerceNumberOrDefault(
+      this._config?.hot_threshold,
+      DEFAULT_HOT_THRESHOLD
     );
-    const nextCold = Number(
-      nextConfig.cold_threshold ?? DEFAULT_COLD_THRESHOLD
+    const nextCold = coerceNumberOrDefault(
+      nextConfig.cold_threshold,
+      DEFAULT_COLD_THRESHOLD
     );
-    const nextHot = Number(nextConfig.hot_threshold ?? DEFAULT_HOT_THRESHOLD);
-    if (
-      Number.isFinite(nextCold) &&
-      Number.isFinite(nextHot) &&
-      nextCold >= nextHot
-    ) {
+    const nextHot = coerceNumberOrDefault(
+      nextConfig.hot_threshold,
+      DEFAULT_HOT_THRESHOLD
+    );
+    if (nextCold >= nextHot) {
       if (nextCold !== prevCold && nextHot === prevHot) {
-        nextConfig.cold_threshold = Math.max(10, nextHot - 1);
+        if (nextHot <= 10) {
+          nextConfig.cold_threshold = 10;
+          nextConfig.hot_threshold = 11;
+        } else {
+          nextConfig.cold_threshold = Math.max(10, nextHot - 1);
+        }
+      } else if (nextCold >= 80) {
+        nextConfig.cold_threshold = 79;
+        nextConfig.hot_threshold = 80;
       } else {
         nextConfig.hot_threshold = Math.min(80, nextCold + 1);
       }

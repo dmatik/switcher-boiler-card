@@ -869,5 +869,82 @@ describe("SwitcherBoilerCardEditor", () => {
       });
       expect(editor._config.timer_values).toEqual(["15", "30", "45", "60"]);
     });
+
+    it("normalizes empty-string thresholds, memoizes schemas, and keeps checkboxes synced", async () => {
+      const editor = await mountEditor({
+        icon_sensor: "sensor.boiler_temp",
+        color_thresholds: true,
+        cold_threshold: "" as unknown as number,
+        hot_threshold: "" as unknown as number,
+        temp_resolution: "" as unknown as number,
+        timer_values: ["15"],
+      });
+
+      expect(editor._config.cold_threshold).toBe(20);
+      expect(editor._config.hot_threshold).toBe(50);
+      expect(editor._config.temp_resolution).toBe(1);
+
+      // Memoized content schema returns identical reference across unrelated hass updates
+      const schemaBefore = editor._getContentSchema();
+      editor.hass = createMockHass({
+        states: { "sensor.unrelated": makeEntity("sensor.unrelated", "123") },
+      });
+      await editor.updateComplete;
+      expect(editor._getContentSchema()).toBe(schemaBefore);
+
+      // Non-numeric thresholds do not produce NaN slider bounds
+      editor._config = {
+        ...editor._config,
+        cold_threshold: "abc" as unknown as number,
+        hot_threshold: "xyz" as unknown as number,
+      };
+      const safeSchema = editor._getContentSchema();
+      const grid = safeSchema.find((s) => s.type === "grid") as {
+        schema: Array<{ selector: { number: { min: number; max: number } } }>;
+      };
+      expect(Number.isFinite(grid.schema[0].selector.number.max)).toBe(true);
+      expect(Number.isFinite(grid.schema[1].selector.number.min)).toBe(true);
+
+      // Boundary 80/80 in _valueChanged never emits cold === hot
+      const events: Array<{ config: Record<string, unknown> }> = [];
+      editor.addEventListener("config-changed", (e: Event) => {
+        events.push((e as CustomEvent).detail);
+      });
+      editor._valueChanged(
+        new CustomEvent("value-changed", {
+          detail: {
+            value: {
+              ...editor._config,
+              cold_threshold: 80,
+              hot_threshold: 80,
+            },
+          },
+        })
+      );
+      expect(events[0].config.cold_threshold).toBe(79);
+      expect(events[0].config.hot_threshold).toBe(80);
+
+      // Unchecking the last timer checkbox normalizes to defaults and updates .checked property
+      editor.setConfig({
+        ...editor._config,
+        timer_values: ["15"],
+      });
+      await editor.updateComplete;
+      const checkbox15 = editor.shadowRoot!.querySelector(
+        'input[type="checkbox"][value="15"]'
+      ) as HTMLInputElement;
+      const checkbox30 = editor.shadowRoot!.querySelector(
+        'input[type="checkbox"][value="30"]'
+      ) as HTMLInputElement;
+      expect(checkbox15.checked).toBe(true);
+      expect(checkbox30.checked).toBe(false);
+
+      checkbox15.checked = false;
+      checkbox15.dispatchEvent(new Event("change", { bubbles: true }));
+      expect(editor._config.timer_values).toEqual(["15", "30", "45", "60"]);
+      await editor.updateComplete;
+      expect(checkbox15.checked).toBe(true);
+      expect(checkbox30.checked).toBe(true);
+    });
   });
 });
