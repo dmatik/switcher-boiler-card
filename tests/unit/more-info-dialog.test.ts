@@ -195,7 +195,7 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     ]);
   });
 
-  it("colors boiler water by temperature thresholds and falls back to cold color without temperature sensor", async () => {
+  it("keeps boiler water cold-blue and shows translucent orange/red accent above water by temperature thresholds", async () => {
     const dialog = await mountDialog({
       cold_threshold: 25,
       hot_threshold: 55,
@@ -203,14 +203,20 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
 
     const boilerVisual = () =>
       dialog.shadowRoot!.querySelector(".boiler-visual") as HTMLElement;
+    const topAccent = () =>
+      dialog.shadowRoot!.querySelector(".boiler-top-accent");
 
-    // No icon_sensor -> cold color, no center temperature readout
+    // No icon_sensor -> cold base and no top accent, no center temperature readout
     expect(boilerVisual().style.getPropertyValue("--boiler-water-color")).toBe(
       "var(--blue-color, #2196f3)"
     );
+    expect(
+      boilerVisual().style.getPropertyValue("--boiler-accent-color")
+    ).toBe("");
+    expect(topAccent()).toBeNull();
     expect(dialog.shadowRoot!.querySelector(".boiler-temp-button")).toBeNull();
 
-    // Cold reading
+    // Cold reading -> no top accent
     dialog.config = createMockConfig({
       icon_sensor: DEFAULT_TEMP_ENTITY,
       cold_threshold: 25,
@@ -229,10 +235,14 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
       "var(--blue-color, #2196f3)"
     );
     expect(
+      boilerVisual().style.getPropertyValue("--boiler-accent-color")
+    ).toBe("");
+    expect(topAccent()).toBeNull();
+    expect(
       dialog.shadowRoot!.querySelector(".boiler-temp-value")?.textContent
     ).toBe("20");
 
-    // Warm reading
+    // Warm reading -> water stays cold blue, translucent top accent is orange
     dialog.hass = createMockHass({
       states: {
         [DEFAULT_TEMP_ENTITY]: makeEntity(DEFAULT_TEMP_ENTITY, "40", {
@@ -242,10 +252,14 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     });
     await dialog.updateComplete;
     expect(boilerVisual().style.getPropertyValue("--boiler-water-color")).toBe(
-      "var(--orange-color, #ff6f22)"
+      "var(--blue-color, #2196f3)"
     );
+    expect(
+      boilerVisual().style.getPropertyValue("--boiler-accent-color")
+    ).toBe("var(--orange-color, #ff6f22)");
+    expect(topAccent()).not.toBeNull();
 
-    // Hot reading
+    // Hot reading -> water stays cold blue, translucent top accent is red
     dialog.hass = createMockHass({
       states: {
         [DEFAULT_TEMP_ENTITY]: makeEntity(DEFAULT_TEMP_ENTITY, "62.3", {
@@ -255,8 +269,12 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     });
     await dialog.updateComplete;
     expect(boilerVisual().style.getPropertyValue("--boiler-water-color")).toBe(
-      "var(--red-color, #f44336)"
+      "var(--blue-color, #2196f3)"
     );
+    expect(
+      boilerVisual().style.getPropertyValue("--boiler-accent-color")
+    ).toBe("var(--red-color, #f44336)");
+    expect(topAccent()).not.toBeNull();
   });
 
   it("plays a one-time water bubble animation only on Off -> On transition while open", async () => {

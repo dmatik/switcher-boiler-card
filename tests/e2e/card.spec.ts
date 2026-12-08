@@ -183,6 +183,7 @@ test.describe("switcher-boiler-card E2E (Mock HA Harness)", () => {
     await expect(dialog.locator(".dialog-content")).toBeVisible();
     await expect(dialog.locator(".state-value")).toHaveText("Off");
     await expect(dialog.locator(".boiler-visual")).toBeVisible();
+    await expect(dialog.locator(".boiler-top-accent")).toHaveCount(1);
     await expect(dialog.locator(".boiler-temp-value")).toHaveText("42.5");
     await expect(dialog.locator(".boiler-temp-unit")).toHaveText("°C");
     await expect(dialog.locator(".boiler-heater")).not.toHaveClass(/heating/);
