@@ -27,6 +27,7 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:all": "npm run test && npm run build && npm run test:e2e",
+    "screenshots": "npm run build && node scripts/generate-screenshots.mjs",
     "start:hass:cmd": "powershell -NoProfile -Command \"$p = (Get-Location).Path; docker run --rm -p8123:8123 -p5683:5683/udp -p20002:20002/udp -p20003:20003/udp -p10002:10002/udp -p10003:10003/udp -v \\\"$p\\.hass_dev:/config\\\" homeassistant/home-assistant:stable\"",
     "start:hass": "docker run --rm -p8123:8123 -p5683:5683/udp -p20002:20002/udp -p20003:20003/udp -p10002:10002/udp -p10003:10003/udp -v ./.hass_dev:/config homeassistant/home-assistant:stable",
     "pull:hass": "docker pull homeassistant/home-assistant:stable"

@@ -505,12 +505,8 @@ export class SwitcherBoilerCard extends LitElement {
     resolutionClass: string,
     displayValue: string
   ): TemplateResult {
-    const text = `${displayValue}°`;
-    const isCompact = text.length >= 5;
-    return html`<span
-      slot="icon"
-      class="icon-sensor ${resolutionClass}${isCompact ? " compact" : ""}"
-      >${text}</span
+    return html`<span slot="icon" class="icon-sensor ${resolutionClass}"
+      >${displayValue}°</span
     >`;
   }
 
