@@ -80,35 +80,44 @@ async function main() {
 
     await page.goto(baseUrl, { waitUntil: "networkidle" });
 
-    // 1. Card screenshot
-    await page.evaluate(() => window.__screenshots.mountCard());
-    await waitForPaint(page);
-    const cardPath = path.join(imagesDir, "switcher_boiler_card.png");
-    await page.locator("#stage").screenshot({
-      path: cardPath,
-      animations: "allow",
-    });
-    console.log(`Saved ${path.relative(repoRoot, cardPath)}`);
+    const themes = [
+      { name: "light", suffix: "" },
+      { name: "dark", suffix: "_dark" },
+    ];
 
-    // 2. UI Editor screenshot
-    await page.evaluate(() => window.__screenshots.mountEditor());
-    await waitForPaint(page);
-    const editorPath = path.join(imagesDir, "switcher_editor.png");
-    await page.locator("#stage").screenshot({
-      path: editorPath,
-      animations: "allow",
-    });
-    console.log(`Saved ${path.relative(repoRoot, editorPath)}`);
+    for (const theme of themes) {
+      await page.evaluate((t) => window.__screenshots.setTheme(t), theme.name);
 
-    // 3. More-info popup screenshot
-    await page.evaluate(() => window.__screenshots.mountPopup());
-    await waitForPaint(page);
-    const popupPath = path.join(imagesDir, "switcher_popup.png");
-    await page.locator("#stage").screenshot({
-      path: popupPath,
-      animations: "allow",
-    });
-    console.log(`Saved ${path.relative(repoRoot, popupPath)}`);
+      // 1. Card screenshot
+      await page.evaluate(() => window.__screenshots.mountCard());
+      await waitForPaint(page);
+      const cardPath = path.join(imagesDir, `switcher_boiler_card${theme.suffix}.png`);
+      await page.locator("#stage").screenshot({
+        path: cardPath,
+        animations: "allow",
+      });
+      console.log(`Saved ${path.relative(repoRoot, cardPath)}`);
+
+      // 2. UI Editor screenshot
+      await page.evaluate(() => window.__screenshots.mountEditor());
+      await waitForPaint(page);
+      const editorPath = path.join(imagesDir, `switcher_editor${theme.suffix}.png`);
+      await page.locator("#stage").screenshot({
+        path: editorPath,
+        animations: "allow",
+      });
+      console.log(`Saved ${path.relative(repoRoot, editorPath)}`);
+
+      // 3. More-info popup screenshot
+      await page.evaluate(() => window.__screenshots.mountPopup());
+      await waitForPaint(page);
+      const popupPath = path.join(imagesDir, `switcher_popup${theme.suffix}.png`);
+      await page.locator("#stage").screenshot({
+        path: popupPath,
+        animations: "allow",
+      });
+      console.log(`Saved ${path.relative(repoRoot, popupPath)}`);
+    }
 
     if (errors.length > 0) {
       throw new Error(`Console/page errors during screenshot capture:\n${errors.join("\n")}`);

@@ -1,7 +1,11 @@
 [![hacs][hacs-badge]][hacs-url]
 [![release][release-badge]][release-url]
 
-![alt text](https://github.com/dmatik/switcher-boiler-card/blob/main/images/Switcher_logo_200.png "Logo")
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/dmatik/switcher-boiler-card/main/images/Switcher_logo_200_dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/dmatik/switcher-boiler-card/main/images/Switcher_logo_200.png">
+  <img alt="Switcher Logo" src="https://raw.githubusercontent.com/dmatik/switcher-boiler-card/main/images/Switcher_logo_200.png" width="200">
+</picture>
 
 # switcher-boiler-card
 
@@ -14,10 +18,18 @@
   </tr>
   <tr>
     <td align="center" valign="middle">
-      <img src="images/switcher_boiler_card.png" alt="Switcher Boiler Card" width="256" />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/dmatik/switcher-boiler-card/main/images/switcher_boiler_card_dark.png">
+        <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/dmatik/switcher-boiler-card/main/images/switcher_boiler_card.png">
+        <img alt="Switcher Boiler Card" src="https://raw.githubusercontent.com/dmatik/switcher-boiler-card/main/images/switcher_boiler_card.png" width="256">
+      </picture>
     </td>
     <td align="center" valign="middle">
-      <img src="images/switcher_popup.png" alt="Switcher Boiler More-Info Popup" width="320" />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/dmatik/switcher-boiler-card/main/images/switcher_popup_dark.png">
+        <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/dmatik/switcher-boiler-card/main/images/switcher_popup.png">
+        <img alt="Switcher Boiler More-Info Popup" src="https://raw.githubusercontent.com/dmatik/switcher-boiler-card/main/images/switcher_popup.png" width="320">
+      </picture>
     </td>
   </tr>
 </table>
@@ -84,7 +96,11 @@ _or_
 ### UI Editor
 The card can be fully configured from HA UI Editor.
 
-![Switcher Boiler Card Editor](images/switcher_editor.png "Switcher Boiler Card Editor")
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/dmatik/switcher-boiler-card/main/images/switcher_editor_dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/dmatik/switcher-boiler-card/main/images/switcher_editor.png">
+  <img alt="Switcher Boiler Card Editor" src="https://raw.githubusercontent.com/dmatik/switcher-boiler-card/main/images/switcher_editor.png">
+</picture>
 
 
 ### YAML configuration
