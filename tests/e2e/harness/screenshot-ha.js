@@ -160,8 +160,8 @@ defineStyled(
     :host {
       display: block;
       border-radius: 12px;
-      background: #ffffff;
-      border: 1px solid #e0e0e0;
+      background: var(--ha-card-background, #ffffff);
+      border: 1px solid var(--ha-card-border-color, #e0e0e0);
       padding: 0;
     }
   </style><slot></slot>`
@@ -279,7 +279,7 @@ defineStyled(
       width: 40px;
       height: 40px;
       border-radius: 50%;
-      color: #212121;
+      color: var(--primary-text-color, #212121);
     }
   </style><slot></slot>`
 );
@@ -308,9 +308,9 @@ if (!customElements.get("ha-expansion-panel")) {
             <style>
               :host {
                 display: block;
-                border: 1px solid #e0e0e0;
+                border: 1px solid var(--ha-expansion-border, #e0e0e0);
                 border-radius: 10px;
-                background: #ffffff;
+                background: var(--ha-expansion-bg, #ffffff);
                 overflow: hidden;
               }
               .summary {
@@ -320,13 +320,13 @@ if (!customElements.get("ha-expansion-panel")) {
                 padding: 12px 14px;
                 font-size: 14px;
                 font-weight: 500;
-                color: #212121;
+                color: var(--primary-text-color, #212121);
               }
               :host([expanded]) .summary {
-                background: #f5f5f5;
+                background: var(--ha-expansion-expanded-bg, #f5f5f5);
               }
               ::slotted([slot="leading-icon"]) {
-                color: #212121;
+                color: var(--primary-text-color, #212121);
                 --mdc-icon-size: 20px;
               }
               .header-text { flex: 1; }
@@ -337,12 +337,12 @@ if (!customElements.get("ha-expansion-panel")) {
                 width: 26px;
                 height: 26px;
                 border-radius: 50%;
-                color: #212121;
+                color: var(--primary-text-color, #212121);
                 transition: transform 150ms ease;
               }
               .chevron svg { width: 20px; height: 20px; }
               :host([expanded]) .chevron {
-                background: #e4e4e4;
+                background: var(--ha-expansion-chevron-bg, #e4e4e4);
                 transform: rotate(180deg);
               }
               .body { display: none; padding: 14px 16px 14px; }
@@ -393,11 +393,11 @@ if (!customElements.get("ha-adaptive-dialog")) {
                 display: inline-block;
               }
               .dialog {
-                background: #ffffff;
+                background: var(--ha-dialog-bg, #ffffff);
                 border-radius: 28px;
                 width: 580px;
-                box-shadow: 0 8px 32px rgba(0, 0, 0, 0.16);
-                border: 1px solid rgba(0, 0, 0, 0.08);
+                box-shadow: var(--ha-dialog-shadow, 0 8px 32px rgba(0, 0, 0, 0.16));
+                border: 1px solid var(--ha-dialog-border, rgba(0, 0, 0, 0.08));
                 overflow: hidden;
               }
               .header {
@@ -412,14 +412,14 @@ if (!customElements.get("ha-adaptive-dialog")) {
                 justify-content: center;
                 width: 36px;
                 height: 36px;
-                color: #212121;
+                color: var(--primary-text-color, #212121);
               }
               .close-btn svg { width: 22px; height: 22px; }
               .title {
                 flex: 1;
                 font-size: 20px;
                 font-weight: 500;
-                color: #212121;
+                color: var(--primary-text-color, #212121);
               }
               .actions {
                 display: flex;
@@ -632,15 +632,15 @@ if (!customElements.get("ha-form")) {
               gap: 10px;
               min-height: 52px;
               padding: 7px 12px;
-              background: #f5f5f5;
-              border-bottom: 1px solid rgba(0, 0, 0, 0.38);
+              background: var(--ha-form-field-bg, #f5f5f5);
+              border-bottom: 1px solid var(--ha-form-field-border, rgba(0, 0, 0, 0.38));
               border-radius: 4px 4px 0 0;
             }
             .field-leading {
               display: inline-flex;
               width: 22px;
               height: 22px;
-              color: #5f6368;
+              color: var(--editor-icon-color, #5f6368);
               flex: 0 0 auto;
             }
             .field-leading svg { width: 100%; height: 100%; }
@@ -659,12 +659,12 @@ if (!customElements.get("ha-form")) {
             }
             .field-label {
               font-size: 11px;
-              color: #727272;
+              color: var(--secondary-text-color, #727272);
               line-height: 1.2;
             }
             .field-value {
               font-size: 14px;
-              color: #212121;
+              color: var(--primary-text-color, #212121);
               line-height: 1.3;
               white-space: nowrap;
               overflow: hidden;
@@ -676,7 +676,7 @@ if (!customElements.get("ha-form")) {
               justify-content: center;
               width: 18px;
               height: 18px;
-              color: #5f6368;
+              color: var(--editor-icon-color, #5f6368);
               flex: 0 0 auto;
             }
             .field-clear svg, .field-triangle svg { width: 100%; height: 100%; }
@@ -688,7 +688,7 @@ if (!customElements.get("ha-form")) {
             .external-label {
               font-size: 14px;
               font-weight: 500;
-              color: #212121;
+              color: var(--primary-text-color, #212121);
               line-height: 1.3;
             }
             .reorder-box {
@@ -698,8 +698,8 @@ if (!customElements.get("ha-form")) {
               gap: 8px;
               min-height: 52px;
               padding: 10px 12px;
-              background: #f5f5f5;
-              border-bottom: 1px solid rgba(0, 0, 0, 0.38);
+              background: var(--ha-form-field-bg, #f5f5f5);
+              border-bottom: 1px solid var(--ha-form-field-border, rgba(0, 0, 0, 0.38));
               border-radius: 4px 4px 0 0;
             }
             .reorder-chip {
@@ -709,15 +709,15 @@ if (!customElements.get("ha-form")) {
               height: 30px;
               padding: 0 10px;
               border-radius: 15px;
-              background: #dcdcdc;
+              background: var(--ha-form-chip-bg, #dcdcdc);
               font-size: 13px;
-              color: #212121;
+              color: var(--primary-text-color, #212121);
             }
             .chip-drag, .chip-x {
               display: inline-flex;
               width: 15px;
               height: 15px;
-              color: #424242;
+              color: var(--ha-form-chip-icon, #424242);
             }
             .chip-drag svg, .chip-x svg { width: 100%; height: 100%; }
             .add-chip {
@@ -727,8 +727,8 @@ if (!customElements.get("ha-form")) {
               height: 30px;
               padding: 0 12px 0 10px;
               border-radius: 15px;
-              background: #e1f5fe;
-              color: #0288d1;
+              background: var(--ha-form-add-bg, #e1f5fe);
+              color: var(--ha-form-add-color, #0288d1);
               font-size: 13px;
               font-weight: 500;
             }
@@ -741,14 +741,14 @@ if (!customElements.get("ha-form")) {
             }
             .switch-label {
               font-size: 14px;
-              color: #212121;
+              color: var(--primary-text-color, #212121);
             }
             .ha-switch {
               position: relative;
               width: 44px;
               height: 24px;
               border-radius: 12px;
-              background: #bdbdbd;
+              background: var(--ha-form-switch-off-bg, #bdbdbd);
               display: inline-block;
             }
             .ha-switch.on {
@@ -761,7 +761,7 @@ if (!customElements.get("ha-form")) {
               width: 20px;
               height: 20px;
               border-radius: 50%;
-              background: #ffffff;
+              background: var(--ha-form-switch-thumb-bg, #ffffff);
               box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
             }
             .ha-switch.on .ha-switch-thumb {
@@ -778,17 +778,17 @@ if (!customElements.get("ha-form")) {
               display: flex;
               justify-content: space-between;
               font-size: 13px;
-              color: #212121;
+              color: var(--primary-text-color, #212121);
             }
             .slider-value {
-              color: #727272;
+              color: var(--secondary-text-color, #727272);
               font-variant-numeric: tabular-nums;
             }
             .slider-track {
               position: relative;
               height: 4px;
               border-radius: 2px;
-              background: #d7eefa;
+              background: var(--ha-form-slider-track-bg, #d7eefa);
             }
             .slider-fill {
               position: absolute;
@@ -921,9 +921,12 @@ function createSharedConfig() {
   };
 }
 
-function createMockHass(states) {
+let activeDarkMode = false;
+
+function createMockHass(states, darkMode = activeDarkMode) {
   return {
     states,
+    themes: { darkMode },
     user: { is_admin: true },
     locale: { language: "en" },
     localize: (key) => LOCALIZATIONS[key] ?? "",
@@ -945,6 +948,15 @@ function createMockHass(states) {
 }
 
 window.__screenshots = {
+  setTheme(theme) {
+    activeDarkMode = theme === "dark";
+    if (activeDarkMode) {
+      document.documentElement.dataset.theme = "dark";
+    } else {
+      delete document.documentElement.dataset.theme;
+    }
+  },
+
   async mountCard() {
     const stage = document.getElementById("stage");
     stage.className = "mode-card";

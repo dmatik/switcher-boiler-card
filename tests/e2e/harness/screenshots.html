@@ -33,7 +33,7 @@
         --ha-card-background: #ffffff;
         --ha-card-border-radius: 12px;
         --ha-card-border-width: 1px;
-        --ha-card-border-color: rgba(0, 0, 0, 0.12);
+        --ha-card-border-color: #e0e0e0;
         --ha-card-box-shadow: none;
         --ha-border-radius-md: 8px;
         --ha-border-radius-lg: 12px;
@@ -49,6 +49,77 @@
         --ha-line-height-condensed: 1.2;
         --control-button-background-color: #bdbdbd;
         --control-button-background-opacity: 0.2;
+        --control-button-icon-color: #212121;
+        --paper-item-icon-color: #727272;
+        --stage-card-bg: #fafafa;
+        --stage-modal-bg: #d6d6d6;
+        --editor-bg: #ffffff;
+        --editor-border: rgba(0, 0, 0, 0.08);
+        --editor-shadow: 0 8px 32px rgba(0, 0, 0, 0.14);
+        --editor-icon-color: #5f6368;
+        --editor-tab-border: #e5e5e5;
+        --editor-preview-bg: #f8f8f8;
+        --editor-btn-pill-color: #9e9e9e;
+        --editor-btn-pill-bg: #eeeeee;
+        --ha-expansion-bg: #ffffff;
+        --ha-expansion-border: #e0e0e0;
+        --ha-expansion-expanded-bg: #f5f5f5;
+        --ha-expansion-chevron-bg: #e4e4e4;
+        --ha-dialog-bg: #ffffff;
+        --ha-dialog-border: rgba(0, 0, 0, 0.08);
+        --ha-dialog-shadow: 0 8px 32px rgba(0, 0, 0, 0.16);
+        --ha-form-field-bg: #f5f5f5;
+        --ha-form-field-border: rgba(0, 0, 0, 0.38);
+        --ha-form-chip-bg: #dcdcdc;
+        --ha-form-chip-icon: #424242;
+        --ha-form-add-bg: #e1f5fe;
+        --ha-form-add-color: #0288d1;
+        --ha-form-switch-off-bg: #bdbdbd;
+        --ha-form-switch-thumb-bg: #ffffff;
+        --ha-form-slider-track-bg: #d7eefa;
+      }
+
+      :root[data-theme="dark"] {
+        --primary-text-color: #e1e1e1;
+        --secondary-text-color: #9b9b9b;
+        --primary-background-color: #111111;
+        --secondary-background-color: #202020;
+        --card-background-color: #1c1c1c;
+        --divider-color: rgba(225, 225, 225, 0.12);
+        --rgb-primary-text-color: 225, 225, 225;
+        --ha-card-background: #1c1c1c;
+        --ha-card-border-color: rgba(225, 225, 225, 0.12);
+        --disabled-color: #6f6f6f;
+        --state-inactive-color: #9e9e9e;
+        --control-button-background-color: #6f6f6f;
+        --control-button-icon-color: #e1e1e1;
+        --paper-item-icon-color: #9b9b9b;
+        --stage-card-bg: #111111;
+        --stage-modal-bg: #0b0b0b;
+        --editor-bg: #1c1c1c;
+        --editor-border: rgba(255, 255, 255, 0.08);
+        --editor-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+        --editor-icon-color: #9b9b9b;
+        --editor-tab-border: rgba(255, 255, 255, 0.12);
+        --editor-preview-bg: #242424;
+        --editor-btn-pill-color: #6f6f6f;
+        --editor-btn-pill-bg: #2c2c2c;
+        --ha-expansion-bg: #1c1c1c;
+        --ha-expansion-border: rgba(255, 255, 255, 0.12);
+        --ha-expansion-expanded-bg: #282828;
+        --ha-expansion-chevron-bg: #383838;
+        --ha-dialog-bg: #1c1c1c;
+        --ha-dialog-border: rgba(255, 255, 255, 0.08);
+        --ha-dialog-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        --ha-form-field-bg: #282828;
+        --ha-form-field-border: rgba(255, 255, 255, 0.38);
+        --ha-form-chip-bg: #383838;
+        --ha-form-chip-icon: #bdbdbd;
+        --ha-form-add-bg: rgba(3, 169, 244, 0.18);
+        --ha-form-add-color: #4fc3f7;
+        --ha-form-switch-off-bg: #555555;
+        --ha-form-switch-thumb-bg: #e1e1e1;
+        --ha-form-slider-track-bg: rgba(3, 169, 244, 0.25);
       }
 
       * {
@@ -60,7 +131,7 @@
         padding: 24px;
         font-family: var(--ha-font-family-body);
         color: var(--primary-text-color);
-        background: #ffffff;
+        background: var(--primary-background-color);
         -webkit-font-smoothing: antialiased;
       }
 
@@ -68,7 +139,7 @@
       #stage.mode-card {
         display: inline-block;
         padding: 12px;
-        background: #fafafa;
+        background: var(--stage-card-bg);
       }
       #stage.mode-card switcher-boiler-card {
         display: block;
@@ -79,12 +150,12 @@
       #stage.mode-editor {
         display: inline-block;
         padding: 16px;
-        background: #d6d6d6;
+        background: var(--stage-modal-bg);
       }
       #stage.mode-popup {
         display: inline-block;
         padding: 20px;
-        background: #d6d6d6;
+        background: var(--stage-modal-bg);
       }
 
       /* Editor dialog chrome: matches real HA card configuration modal */
@@ -93,10 +164,10 @@
         height: 760px;
         display: flex;
         flex-direction: column;
-        background: #ffffff;
+        background: var(--editor-bg);
         border-radius: 12px;
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.14);
-        border: 1px solid rgba(0, 0, 0, 0.08);
+        box-shadow: var(--editor-shadow);
+        border: 1px solid var(--editor-border);
         overflow: hidden;
       }
       .ha-editor-header {
@@ -110,10 +181,10 @@
         flex: 1;
         font-size: 20px;
         font-weight: 500;
-        color: #212121;
+        color: var(--primary-text-color);
       }
       .ha-editor-header ha-icon {
-        color: #5f6368;
+        color: var(--editor-icon-color);
       }
       .ha-editor-body {
         display: grid;
@@ -132,7 +203,7 @@
       }
       .ha-editor-tabs {
         display: flex;
-        border-bottom: 1px solid #e5e5e5;
+        border-bottom: 1px solid var(--editor-tab-border);
         flex: 0 0 auto;
       }
       .ha-editor-tab {
@@ -141,7 +212,7 @@
         padding: 12px 8px;
         font-size: 14px;
         font-weight: 500;
-        color: #5f6368;
+        color: var(--editor-icon-color);
         border-bottom: 2px solid transparent;
       }
       .ha-editor-tab.active {
@@ -154,7 +225,7 @@
         flex: 1 1 auto;
       }
       .ha-editor-right {
-        background: #f8f8f8;
+        background: var(--editor-preview-bg);
         border-radius: 8px;
         padding: 16px;
         display: flex;
@@ -169,7 +240,7 @@
         align-items: center;
         justify-content: space-between;
         padding: 12px 24px 16px;
-        background: #ffffff;
+        background: var(--editor-bg);
         flex: 0 0 auto;
       }
       .ha-editor-footer-actions {
@@ -186,8 +257,8 @@
       .ha-btn-pill {
         font-size: 14px;
         font-weight: 500;
-        color: #9e9e9e;
-        background: #eeeeee;
+        color: var(--editor-btn-pill-color);
+        background: var(--editor-btn-pill-bg);
         border-radius: 20px;
         padding: 9px 18px;
       }
