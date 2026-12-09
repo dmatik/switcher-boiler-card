@@ -157,7 +157,11 @@ export default css`
   }
 
   .boiler-heater-glow {
-    stroke: var(--state-light-active-color, var(--amber-color, #ffc107));
+    stroke: color-mix(
+      in srgb,
+      var(--state-light-active-color, var(--amber-color, #ffc107)) 75%,
+      #ff6d00
+    );
     opacity: 0;
     transition: opacity 250ms ease;
   }
@@ -177,7 +181,7 @@ export default css`
   }
 
   .boiler-heater.heating .boiler-heater-glow {
-    opacity: 0.9;
+    opacity: 0.92;
   }
 
   .boiler-heater.heating .boiler-heater-coil {
