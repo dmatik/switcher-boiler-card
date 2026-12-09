@@ -105,6 +105,15 @@ export default css`
     fill: var(--boiler-water-color, var(--blue-color, #2196f3));
   }
 
+  .boiler-visual.dark-theme:not(.unavailable) .boiler-water-back,
+  .boiler-visual.dark-theme:not(.unavailable) .boiler-water {
+    fill: color-mix(
+      in srgb,
+      var(--boiler-water-color, var(--blue-color, #2196f3)) 65%,
+      #000000
+    );
+  }
+
   .boiler-visual.unavailable .boiler-tank {
     opacity: 0.65;
   }

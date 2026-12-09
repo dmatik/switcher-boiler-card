@@ -282,6 +282,7 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
         ? thresholdColor
         : undefined;
     const isHeating = isOn && !isUnavailable;
+    const isDarkTheme = Boolean(this.hass.themes?.darkMode);
     const timerDurationLabel = formatUnit(
       Number(this.timerValue),
       "minute",
@@ -302,7 +303,13 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
         </div>
 
         <div
-          class=${isUnavailable ? "boiler-visual unavailable" : "boiler-visual"}
+          class=${[
+            "boiler-visual",
+            isUnavailable ? "unavailable" : "",
+            isDarkTheme ? "dark-theme" : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
           style=${styleMap({
             "--boiler-water-color": isUnavailable
               ? "var(--state-unavailable-color, #9e9e9e)"

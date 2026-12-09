@@ -15,6 +15,10 @@ export interface HomeAssistant {
     language: string;
     [key: string]: any;
   };
+  themes?: {
+    darkMode?: boolean;
+    [key: string]: any;
+  };
   user?: {
     is_admin?: boolean;
     [key: string]: any;
