@@ -44,7 +44,7 @@ interface BubbleSpec {
 const BUBBLE_BURST_DURATION_MS = 2300;
 
 const HEATER_COIL_PATH =
-  "M 91 230 L 91 206 C 91 196 83 194 83 186 C 83 177 92 175 100 175 C 108 175 117 177 117 186 C 117 194 109 196 109 206 L 109 230";
+  "M 79 224 L 79 172 A 7 7 0 0 1 93 172 L 93 211 A 7 7 0 0 0 107 211 L 107 172 A 7 7 0 0 1 121 172 L 121 224";
 
 const BOILER_BUBBLES: readonly BubbleSpec[] = [
   { cx: 84, cy: 204, r: 3.2, delay: 0, duration: 1550, drift: -6, rise: -125 },
@@ -329,13 +329,16 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
                   </clipPath>
                   <filter
                     id="boiler-heater-glow"
-                    x="40"
-                    y="140"
-                    width="120"
-                    height="110"
+                    x="30"
+                    y="130"
+                    width="140"
+                    height="120"
                     filterUnits="userSpaceOnUse"
                   >
-                    <feGaussianBlur stdDeviation="5" />
+                    <feGaussianBlur stdDeviation="5.5" result="blur" />
+                    <feComponentTransfer in="blur">
+                      <feFuncA type="linear" slope="1.15" />
+                    </feComponentTransfer>
                   </filter>
                 </defs>
                 <path
@@ -376,7 +379,7 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
                     class="boiler-heater-glow"
                     d=${HEATER_COIL_PATH}
                     fill="none"
-                    stroke-width="7"
+                    stroke-width="9"
                     stroke-linecap="round"
                     stroke-linejoin="round"
                     filter="url(#boiler-heater-glow)"
@@ -399,9 +402,9 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
                   />
                   <rect
                     class="boiler-heater-base"
-                    x="82"
+                    x="73"
                     y="223"
-                    width="36"
+                    width="54"
                     height="7"
                     rx="2.5"
                   />
