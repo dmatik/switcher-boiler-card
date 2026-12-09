@@ -104,6 +104,7 @@ export interface MockHassOptions {
   states?: Record<string, HassEntity | undefined>;
   entities?: Record<string, EntityRegistryDisplayEntry>;
   language?: string;
+  themes?: HomeAssistant["themes"];
   localize?: (key: string, ...args: unknown[]) => string;
   callService?: HomeAssistant["callService"];
 }
@@ -115,6 +116,7 @@ export function createMockHass(options: MockHassOptions = {}): HomeAssistant {
     locale: {
       language: options.language ?? "en",
     },
+    themes: options.themes,
     localize:
       options.localize ??
       ((key: string) => LOCALIZATIONS[key] ?? ""),

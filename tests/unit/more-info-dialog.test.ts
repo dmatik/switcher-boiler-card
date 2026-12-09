@@ -898,4 +898,16 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     timerBtn.click();
     expect(cycled).toBe(0);
   });
+
+  it("applies dark-theme class to boiler visual only when hass.themes.darkMode is true", async () => {
+    const dialog = await mountDialog({}, { themes: { darkMode: false } });
+    const visual = () =>
+      dialog.shadowRoot!.querySelector(".boiler-visual") as HTMLElement;
+
+    expect(visual().classList.contains("dark-theme")).toBe(false);
+
+    dialog.hass = createMockHass({ themes: { darkMode: true } });
+    await dialog.updateComplete;
+    expect(visual().classList.contains("dark-theme")).toBe(true);
+  });
 });
