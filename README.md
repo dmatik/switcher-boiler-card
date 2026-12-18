@@ -1,5 +1,5 @@
-[![hacs][hacs-badge]][hacs-url]
-[![release][release-badge]][release-url]
+[![Marketplace Default][marketplace-badge]][marketplace-url]
+[![GitHub Release][release-badge]][release-url]
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/dmatik/switcher-boiler-card/main/images/Switcher_logo_200_dark.png">
@@ -62,20 +62,19 @@ Welcome to our [Smart Home Israel](https://discord.gg/ayZ3Kkg) Discord channel t
 
 > **Requires Home Assistant `2026.2.0` or newer.**
 
-### HACS
+### Marketplace
 
-Switcher Boiler Card is available in [HACS][hacs] (Home Assistant Community Store).
+Switcher Boiler Card is available in the [**Home Assistant Marketplace**][marketplace].
 
-Use this link to directly go to the repository in HACS
+Use this link to directly go to the repository in the Marketplace:
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=dmatik&repository=switcher-boiler-card)
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dmatik&repository=switcher-boiler-card&category=plugin)
 
 _or_
 
-1. Install HACS if you don't have it already
-2. Open HACS in Home Assistant
-3. Search for "Switcher Boiler Card"
-4. Click the download button.
+1. Open **Marketplace** in Home Assistant
+2. Search for "Switcher Boiler Card"
+3. Click the download/install button.
 
 ### Manual
 
@@ -251,12 +250,12 @@ template:
 
 
 <!-- Badges -->
-[hacs-badge]: https://img.shields.io/badge/hacs-default-orange.svg?style=flat-square
-[release-badge]: https://img.shields.io/github/v/release/dmatik/switcher-boiler-card?style=flat-square
+[marketplace-badge]: https://img.shields.io/badge/Marketplace-Default-orange.svg?style=for-the-badge&logo=home-assistant&logoColor=white
+[release-badge]: https://img.shields.io/github/release/dmatik/switcher-boiler-card.svg?style=for-the-badge
 
 
 <!-- References -->
-[hacs-url]: https://github.com/hacs/integration
-[hacs]: https://hacs.xyz
+[marketplace-url]: https://www.home-assistant.io/integrations/marketplace/
+[marketplace]: https://www.home-assistant.io/integrations/marketplace/
 [home-assistant]: https://www.home-assistant.io/
 [release-url]: https://github.com/dmatik/switcher-boiler-card/releases
