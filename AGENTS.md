@@ -8,7 +8,7 @@ Use the `.agents/skills/home-assistant-card/SKILL.md` skill when creating, modif
 
 ## Tech Stack & Build
 
-- **Framework**: TypeScript + **Lit 3** (`lit`), bundled as an ES module with **Rollup** (`rollup.config.mjs`, entrypoint `src/main.ts`, output `dist/switcher-boiler-card.js`).
+- **Framework**: TypeScript + **Lit 3** (`lit`), bundled as an ES module with **Vite 8** (`vite.config.ts`, entrypoint `src/main.ts`, output `dist/switcher-boiler-card.js`).
 - **TypeScript**: Configured in `tsconfig.json` (`experimentalDecorators: true`, `useDefineForClassFields: false`, `strict: true`, `noEmit: true`).
 - **Build command**: `npm run build` (dev watch + serve on port 4000 via `npm run watch`).
 
@@ -29,11 +29,11 @@ Use the `.agents/skills/home-assistant-card/SKILL.md` skill when creating, modif
 
 ## Testing & Local HA Dev
 
-- **Unit tests** (`tests/unit/*.test.ts`): Vitest with `happy-dom` (`vitest.config.ts`).
+- **Unit tests** (`tests/unit/*.test.ts`): Vitest with `happy-dom` (`vite.config.ts`).
   - Run: `npm test` (or `npm run test:coverage`)
 - **E2E tests** (`tests/e2e/card.spec.ts`): Playwright against `tests/e2e/harness/server.mjs` on `http://127.0.0.1:4173` (`playwright.config.ts`).
   - Run: `npm run test:e2e`
-- **Full validation**: `npm run test:all` (runs unit tests, Rollup build, and Playwright E2E tests).
+- **Full validation**: `npm run test:all` (runs unit tests, Vite build, and Playwright E2E tests).
 - **Local Home Assistant instance**: Configured in `.hass_dev/` (Docker via `npm run start:hass`, port 8123). Do not commit untracked runtime files under `.hass_dev/` (covered by `.gitignore`).
 
 ## Code Review Strategy
