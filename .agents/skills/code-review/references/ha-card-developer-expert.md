@@ -25,7 +25,7 @@ You are reviewing `switcher-boiler-card` through the lens of an expert Home Assi
    - Editor dispatches `config-changed` with the full updated config object and cleanly strips/normalizes invalid or empty optional values.
    - New or renamed editor fields/options are localized in `src/localize.ts` for all supported languages (`en`, `he`) with `hass.localize` integration where appropriate.
 
-5. **HACS & Bundle Hygiene (`hacs.json`, `rollup.config.mjs`, `package.json`)**
+5. **HACS & Bundle Hygiene (`hacs.json`, `vite.config.ts`, `package.json`)**
    - Output remains a single self-contained ES module at `dist/switcher-boiler-card.js` matching `hacs.json`.
    - Compatible with declared minimum HA version (`hacs.json` -> `homeassistant: "2026.2.0"`).
    - No broken imports, accidental dev-only dependencies in runtime code, or private registry URLs in lockfiles.
