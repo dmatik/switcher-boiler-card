@@ -1075,10 +1075,99 @@ describe("SwitcherBoilerCard", () => {
         },
       });
       const emptyStub = SwitcherBoilerCard.getStubConfig(noSwitchHass);
-      expect(emptyStub.entity).toBe("switch.switcher_boiler");
+      expect(emptyStub.entity).toBe("");
       expect(emptyStub.power).toBe("");
       const stubCard = new SwitcherBoilerCard();
-      expect(() => stubCard.setConfig(emptyStub)).not.toThrow();
+      expect(() => stubCard.setConfig(emptyStub)).toThrow(
+        "You need to define an entity"
+      );
+    });
+
+    it("finds the boiler in entitiesFallback when the unused list has no switch", () => {
+      const hass = createMockHass({
+        states: {
+          "sensor.temp": makeEntity("sensor.temp", "20"),
+          [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on"),
+        },
+        entities: {
+          [DEFAULT_ENTITY_ID]: {
+            entity_id: DEFAULT_ENTITY_ID,
+            device_id: "dev-1",
+            platform: "switcher_kis",
+            disabled_by: null,
+          },
+        },
+      });
+      const stub = SwitcherBoilerCard.getStubConfig(
+        hass,
+        ["sensor.temp"],
+        [DEFAULT_ENTITY_ID]
+      );
+      expect(stub.entity).toBe(DEFAULT_ENTITY_ID);
+    });
+
+    it("prefers a boiler in entitiesFallback over an unrelated unused switch", () => {
+      const hass = createMockHass({
+        states: {
+          "switch.other_plug": makeEntity("switch.other_plug", "off"),
+          [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on"),
+        },
+        entities: {
+          [DEFAULT_ENTITY_ID]: {
+            entity_id: DEFAULT_ENTITY_ID,
+            device_id: "dev-1",
+            platform: "switcher_kis",
+            disabled_by: null,
+          },
+        },
+      });
+      const stub = SwitcherBoilerCard.getStubConfig(
+        hass,
+        ["switch.other_plug"],
+        [DEFAULT_ENTITY_ID]
+      );
+      expect(stub.entity).toBe(DEFAULT_ENTITY_ID);
+    });
+
+    it("finds an unavailable boiler through hass.states when it is in neither list", () => {
+      const hass = createMockHass({
+        states: {
+          [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "unavailable"),
+        },
+        entities: {
+          [DEFAULT_ENTITY_ID]: {
+            entity_id: DEFAULT_ENTITY_ID,
+            device_id: "dev-1",
+            platform: "switcher_kis",
+            disabled_by: null,
+          },
+        },
+      });
+      expect(SwitcherBoilerCard.getStubConfig(hass, [], []).entity).toBe(
+        DEFAULT_ENTITY_ID
+      );
+    });
+
+    it("selects the unused boiler when another boiler is already on the dashboard", () => {
+      const used = "switch.switcher_used";
+      const hass = createMockHass({
+        states: {
+          [used]: makeEntity(used, "on"),
+          [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "off"),
+        },
+        entities: {
+          [used]: { entity_id: used, device_id: "dev-2", platform: "switcher_kis", disabled_by: null },
+          [DEFAULT_ENTITY_ID]: {
+            entity_id: DEFAULT_ENTITY_ID,
+            device_id: "dev-1",
+            platform: "switcher_kis",
+            disabled_by: null,
+          },
+        },
+      });
+      expect(
+        SwitcherBoilerCard.getStubConfig(hass, [DEFAULT_ENTITY_ID], [used]).entity
+      ).toBe(DEFAULT_ENTITY_ID);
     });
 
     it("does not attach native more-info watcher if card disconnects before microtask", async () => {
