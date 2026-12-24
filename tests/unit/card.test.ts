@@ -94,10 +94,32 @@ describe("SwitcherBoilerCard", () => {
       expect(card.timerValue).toBe("15");
     });
 
+    it("renders a composed name using hass.formatEntityName", async () => {
+      const name = [{ type: "device" }, { type: "entity" }];
+      const formatEntityName = vi.fn().mockReturnValue("Kitchen Boiler");
+      const card = await mountCard({ name }, { formatEntityName });
+
+      expect(card.shadowRoot!.querySelector("#name")!.textContent).toBe(
+        "Kitchen Boiler"
+      );
+      expect(formatEntityName).toHaveBeenCalledWith(
+        expect.objectContaining({ entity_id: DEFAULT_ENTITY_ID }),
+        name
+      );
+    });
+
+    it("falls back to the entity friendly name for an entity-only name without a formatter", async () => {
+      const card = await mountCard({ name: { type: "entity" } });
+
+      expect(card.shadowRoot!.querySelector("#name")!.textContent).toBe(
+        "Switcher Boiler"
+      );
+    });
+
     it("exposes expected stub config, card size, grid options, and editor element", () => {
       expect(SwitcherBoilerCard.getStubConfig()).toMatchObject({
         type: "custom:switcher-boiler-card",
-        name: "Boiler",
+        name: { type: "entity" },
         shutdown_time: "",
         shutdown_time_format: "short",
         auto_off: "",

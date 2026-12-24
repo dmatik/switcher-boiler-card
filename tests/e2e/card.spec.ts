@@ -424,4 +424,16 @@ test.describe("switcher-boiler-card E2E (Mock HA Harness)", () => {
     await expect(dialog.locator(".state-value")).toHaveText("On");
     await expect(dialog.locator(".boiler-bubbles")).toBeHidden();
   });
+
+  test("renders a composed name in the tile", async ({ page }) => {
+    await page.goto("/tests/e2e/harness/index.html");
+    await page.evaluate(() => {
+      window.__e2e.mountCard({
+        name: [{ type: "entity" }, { type: "text", text: "(Kitchen)" }],
+      });
+    });
+
+    const card = page.locator("switcher-boiler-card");
+    await expect(card.locator("#name")).toHaveText("Switcher Boiler (Kitchen)");
+  });
 });

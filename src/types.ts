@@ -1,4 +1,7 @@
-import type { HassEntityStates } from "home-assistant-js-websocket";
+import type {
+  HassEntity,
+  HassEntityStates,
+} from "home-assistant-js-websocket";
 
 export interface EntityRegistryDisplayEntry {
   entity_id: string;
@@ -8,9 +11,22 @@ export interface EntityRegistryDisplayEntry {
   disabled_by?: string | null;
 }
 
+/** One part of a composed entity name, as produced by HA's entity_name selector. */
+export type EntityNameItem =
+  | { type: string }
+  | { type: "text"; text: string };
+
+/** Card `name`: a custom string, one composed part, or a list of parts. */
+export type EntityNameConfig = string | EntityNameItem | EntityNameItem[];
+
 export interface HomeAssistant {
   states: HassEntityStates;
   entities?: Record<string, EntityRegistryDisplayEntry>;
+  formatEntityName?: (
+    stateObj: HassEntity,
+    name?: EntityNameConfig,
+    options?: { separator?: string }
+  ) => string;
   locale?: {
     language: string;
     [key: string]: any;

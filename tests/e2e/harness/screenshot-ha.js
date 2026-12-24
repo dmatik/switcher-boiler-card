@@ -542,6 +542,41 @@ if (!customElements.get("ha-form")) {
           `;
         }
 
+        if (sel.entity_name !== undefined) {
+          const parts =
+            typeof val === "string"
+              ? val
+                ? [{ type: "text", text: val }]
+                : []
+              : Array.isArray(val)
+                ? val
+                : val
+                  ? [val]
+                  : [{ type: "entity" }];
+          const partLabels = { entity: "Entity", device: "Device", area: "Area", floor: "Floor" };
+          const chips = parts
+            .map((part) => {
+              const text = part.type === "text" ? `"${part.text}"` : partLabels[part.type] || part.type;
+              return `
+                <span class="reorder-chip">
+                  <span class="chip-drag">${renderMdiSvg("mdi:drag-horizontal-variant")}</span>
+                  <span class="chip-text">${text}</span>
+                  <span class="chip-x">${renderMdiSvg("mdi:close")}</span>
+                </span>
+              `;
+            })
+            .join("");
+          return `
+            <div class="external-label-field">
+              <div class="external-label">${label}</div>
+              <div class="reorder-box">
+                ${chips}
+                <span class="add-chip">${renderMdiSvg("mdi:plus")}<span>Add</span></span>
+              </div>
+            </div>
+          `;
+        }
+
         if (sel.select?.multiple) {
           const options = sel.select.options || [];
           const selected = Array.isArray(val) ? val : [];

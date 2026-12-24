@@ -109,7 +109,7 @@ The card can be fully configured from HA UI Editor.
 | -------------------- | ------------------------------------------------------------------------------------- | -------------------------------- | ------------------------------- |
 | `type`               | `custom:switcher-boiler-card`                                                         | yes                              |                                 |
 | `entity`             | Switcher switch entity                                                                | yes                              |                                 |
-| `name`               | Card name. Leave empty to take entity friendly name.                                  | no                               | "Boiler"                        |
+| `name`               | Card name. Either a custom string, or composed from entity parts (`entity`, `device`, `area`, `floor`) and text, like the Tile card. Leave empty to take the entity friendly name. | no | entity friendly name |
 | `icon`               | Card icon. Leave empty to take icon from entity.                                      | no                               | "mdi:waves"                     |
 | `color`              | Active ("On") accent color (HA color name, CSS color, or `state` to follow HA's switch state color). | no                | `red`                           |
 | `show_buttons`       | Show the bottom control button row. Set to `false` for a compact 1-row tile card.       | no                               | true                            |
@@ -127,6 +127,15 @@ The card can be fully configured from HA UI Editor.
 | `hot_threshold`      | Hot threshold lower limit.                                                            | no                               | 50                              |
 | `temp_resolution`    | Temperature resolution for decimal digits (0, 1 or 2).                                | no                               | 1                               |
 | `timer_values`       | List of values for timer in minutes (from 1 to 150).                                  | no                               | 15, 30, 45, 60                  |
+
+Composed `name` example: the area name followed by custom text, e.g. "Garage Boiler":
+
+```yaml
+name:
+  - type: area
+  - type: text
+    text: Boiler
+```
 
 Example:
 

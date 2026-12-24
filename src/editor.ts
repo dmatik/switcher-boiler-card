@@ -143,6 +143,7 @@ export class SwitcherBoilerCardEditor extends LitElement {
   _getContentSchema() {
     const cacheKey = JSON.stringify([
       this.hass?.locale?.language ?? "",
+      this._config.entity ?? "",
       Boolean(this._config.shutdown_time),
       Boolean(this._config.auto_off),
       Boolean(this._config.current),
@@ -178,7 +179,11 @@ export class SwitcherBoilerCardEditor extends LitElement {
     };
 
     const schema: Array<Record<string, any>> = [
-      { name: "name", selector: { text: {} } },
+      {
+        name: "name",
+        selector: { entity_name: {} },
+        context: { entity: "entity" },
+      },
       {
         name: "icon",
         selector: { icon: {} },
@@ -431,6 +436,10 @@ export class SwitcherBoilerCardEditor extends LitElement {
           nextConfig[field] = discovered[field];
         }
       }
+    }
+
+    if (nextConfig.name === undefined) {
+      delete nextConfig.name;
     }
 
     const validKeys = new Set(this._getPopulatedStateContentKeys(nextConfig));

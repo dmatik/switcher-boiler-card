@@ -38,6 +38,41 @@ describe("SwitcherBoilerCardEditor", () => {
     return editor;
   }
 
+  it("uses the entity_name selector for name, scoped to the selected entity", async () => {
+    const editor = await mountEditor();
+    const contentForm = editor.shadowRoot!.querySelector(
+      'ha-expansion-panel[data-section="content"] ha-form'
+    ) as unknown as { schema: Array<Record<string, any>> };
+
+    expect(contentForm.schema.find((f) => f.name === "name")).toMatchObject({
+      selector: { entity_name: {} },
+      context: { entity: "entity" },
+    });
+  });
+
+  it("passes composed name values through config-changed and removes name when cleared", async () => {
+    const editor = await mountEditor({ name: "Boiler" });
+    const events: Array<{ config: Record<string, any> }> = [];
+    editor.addEventListener("config-changed", (e) => {
+      events.push((e as CustomEvent).detail);
+    });
+
+    const composed = [{ type: "device" }, { type: "text", text: "Hot water" }];
+    editor._valueChanged(
+      new CustomEvent("value-changed", {
+        detail: { value: { ...editor._config, name: composed } },
+      })
+    );
+    expect(events[0].config.name).toEqual(composed);
+
+    editor._valueChanged(
+      new CustomEvent("value-changed", {
+        detail: { value: { ...editor._config, name: undefined } },
+      })
+    );
+    expect(events[1].config).not.toHaveProperty("name");
+  });
+
   it("setConfig defaults shutdown_time_format and auto_off_time_format to short and normalizes timer_values", () => {
     const editor = new SwitcherBoilerCardEditor();
     editor.setConfig({
