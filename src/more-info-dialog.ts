@@ -16,6 +16,7 @@ import type { HomeAssistant, LovelaceCardConfig } from "./types";
 import {
   callBoilerServiceOnce,
   COLD_THRESHOLD_COLOR,
+  computeDisplayName,
   computeThresholdColor,
   computeTileColor,
   DEFAULT_COLD_THRESHOLD,
@@ -167,9 +168,8 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
       return nothing;
     }
 
-    const friendlyName =
-      entityState.attributes?.friendly_name || "Unknown Entity";
-    const displayName = this.config.name || friendlyName || "Boiler";
+    const displayName =
+      computeDisplayName(this.hass, entityState, this.config.name) || "Boiler";
     const isUnavailable =
       entityState.state === "unavailable" || entityState.state === "unknown";
     const isOn = !isUnavailable && entityState.state === "on";

@@ -107,6 +107,7 @@ export interface MockHassOptions {
   themes?: HomeAssistant["themes"];
   localize?: (key: string, ...args: unknown[]) => string;
   callService?: HomeAssistant["callService"];
+  formatEntityName?: HomeAssistant["formatEntityName"];
 }
 
 export function createMockHass(options: MockHassOptions = {}): HomeAssistant {
@@ -122,6 +123,7 @@ export function createMockHass(options: MockHassOptions = {}): HomeAssistant {
       ((key: string) => LOCALIZATIONS[key] ?? ""),
     callService:
       options.callService ?? vi.fn().mockResolvedValue(undefined),
+    formatEntityName: options.formatEntityName,
   };
 }
 

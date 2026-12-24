@@ -483,6 +483,20 @@ describe("SwitcherBoilerMoreInfoDialog", () => {
     expect(chipBtn!.getAttribute("role")).toBeNull();
   });
 
+  it("uses a composed name as the dialog title", async () => {
+    const dialog = await mountDialog(
+      { name: [{ type: "area" }, { type: "entity" }] },
+      {
+        formatEntityName: vi.fn().mockReturnValue("Garage Boiler"),
+      }
+    );
+
+    const dialogShell = dialog.shadowRoot!.querySelector(
+      "ha-adaptive-dialog, ha-dialog"
+    ) as any;
+    expect(dialogShell.headerTitle).toBe("Garage Boiler");
+  });
+
   it("disables controls and blocks service calls when entity is unavailable", async () => {
     const callService = vi.fn().mockResolvedValue(undefined);
     const dialog = await mountDialog(

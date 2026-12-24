@@ -13,6 +13,7 @@ import { localizeField, localizeTimerAction } from "./localize";
 import {
   callBoilerServiceOnce,
   computeThresholdColor,
+  computeDisplayName,
   computeTileColor,
   DEFAULT_COLD_THRESHOLD,
   DEFAULT_HOT_THRESHOLD,
@@ -228,7 +229,7 @@ export class SwitcherBoilerCard extends LitElement {
 
     return {
       type: "custom:switcher-boiler-card",
-      name: "Boiler",
+      name: { type: "entity" },
       entity: defaultEntity,
       icon: "",
       shutdown_time: discovered.shutdown_time ?? "",
@@ -341,9 +342,7 @@ export class SwitcherBoilerCard extends LitElement {
     const hotThreshold: number = this.config.hot_threshold ?? DEFAULT_HOT_THRESHOLD;
     const tempResolution: number = this.config.temp_resolution ?? 1;
 
-    const friendlyName =
-      entityState.attributes?.friendly_name || "Unknown Entity";
-    const displayName = name || friendlyName || "Boiler";
+    const displayName = computeDisplayName(this.hass, entityState, name) || "Boiler";
     const isUnavailable = this._isEntityUnavailable(entityState);
     const isOn = !isUnavailable && entityState.state === "on";
     const displayIcon = icon || entityState.attributes?.icon || "mdi:waves";

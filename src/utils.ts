@@ -1,5 +1,6 @@
 import type { HassEntity } from "home-assistant-js-websocket";
 import type {
+  EntityNameConfig,
   EntityRegistryDisplayEntry,
   HomeAssistant,
   LovelaceCardConfig,
@@ -15,6 +16,49 @@ export function getEntityState(
     return undefined;
   }
   return hass.states[entityId];
+}
+
+/**
+ * Resolves the card title from the `name` config, mirroring Lovelace's
+ * composed-name handling: custom string, composed parts via
+ * `hass.formatEntityName`, falling back to the entity's friendly name.
+ */
+export function computeDisplayName(
+  hass: HomeAssistant | undefined,
+  stateObj: HassEntity | undefined,
+  name: EntityNameConfig | undefined
+): string {
+  const friendlyName =
+    (stateObj?.attributes?.friendly_name as string | undefined) ||
+    "Unknown Entity";
+
+  if (name === undefined || name === null || name === "") {
+    return friendlyName;
+  }
+  if (typeof name === "string") {
+    return name;
+  }
+  if (typeof name !== "object") {
+    return String(name);
+  }
+
+  const items = Array.isArray(name) ? name : [name];
+  if (items.length === 0) {
+    return friendlyName;
+  }
+
+  if (stateObj && typeof hass?.formatEntityName === "function") {
+    const formatted = hass.formatEntityName(stateObj, name);
+    if (formatted) {
+      return formatted;
+    }
+  }
+
+  const textParts = items
+    .filter((item): item is { type: "text"; text: string } => item.type === "text")
+    .map((item) => item.text)
+    .filter(Boolean);
+  return textParts.length > 0 ? textParts.join(" ") : friendlyName;
 }
 
 export const DEFAULT_TIMER_VALUES = ["15", "30", "45", "60"];

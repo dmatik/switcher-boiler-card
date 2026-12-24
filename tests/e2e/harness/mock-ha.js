@@ -227,6 +227,17 @@ window.__e2e = {
         states: { ...states },
         locale: { language: "en" },
         localize: (key) => LOCALIZATIONS[key] ?? "",
+        formatEntityName: (stateObj, name) =>
+          (Array.isArray(name) ? name : [name])
+            .map((item) =>
+              item.type === "text"
+                ? item.text
+                : item.type === "entity"
+                  ? stateObj.attributes?.friendly_name ?? ""
+                  : ""
+            )
+            .filter(Boolean)
+            .join(" "),
         callService: async (domain, service, serviceData) => {
           this.serviceCalls.push({ domain, service, serviceData });
           if (domain === "homeassistant" && service === "toggle") {
