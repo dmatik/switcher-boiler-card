@@ -87,6 +87,14 @@ describe("SwitcherBoilerCardEditor", () => {
     expect(editor._config.timer_values).toEqual(["15", "30", "60"]);
   });
 
+  it("setConfig accepts a blank entity so a newly added card opens with an empty entity field", () => {
+    const editor = new SwitcherBoilerCardEditor();
+    expect(() =>
+      editor.setConfig({ type: "custom:switcher-boiler-card", entity: "" })
+    ).not.toThrow();
+    expect(editor._config.entity).toBe("");
+  });
+
   it("setConfig uses default timer values when timer_values is omitted and preserves show_buttons: false", () => {
     const editor = new SwitcherBoilerCardEditor();
     editor.setConfig({

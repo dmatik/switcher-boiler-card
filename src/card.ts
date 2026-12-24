@@ -209,19 +209,33 @@ export class SwitcherBoilerCard extends LitElement {
     return document.createElement("switcher-boiler-card-editor");
   }
 
-  static getStubConfig(hass?: HomeAssistant, entities?: string[]) {
-    const candidates =
-      Array.isArray(entities) && entities.length > 0
-        ? entities
-        : Object.keys(hass?.states ?? {});
-    const switchEntities = candidates.filter((id) => id.startsWith("switch."));
+  // Home Assistant's card picker passes `entities` (unused on the dashboard) and
+  // `entitiesFallback` (already used on the dashboard). Both exclude unavailable
+  // entities, so `hass.states` is searched as well. Never returns an entity that
+  // does not exist: with no matching switch, `entity` is left blank.
+  static getStubConfig(
+    hass?: HomeAssistant,
+    entities?: string[],
+    entitiesFallback?: string[]
+  ) {
+    const candidates = [
+      ...new Set([
+        ...(Array.isArray(entities) ? entities : []),
+        ...(Array.isArray(entitiesFallback) ? entitiesFallback : []),
+        ...Object.keys(hass?.states ?? {}),
+      ]),
+    ];
+    const switchEntities = candidates.filter(
+      (id) =>
+        id.startsWith("switch.") && (!hass || getEntityState(hass, id) !== undefined)
+    );
     const discoveredEntity =
       switchEntities.find(
         (id) => hass?.entities?.[id]?.platform === "switcher_kis"
       ) ??
       switchEntities.find((id) => /switcher|boiler/i.test(id)) ??
       switchEntities[0];
-    const defaultEntity = discoveredEntity ?? "switch.switcher_boiler";
+    const defaultEntity = discoveredEntity ?? "";
     const discovered =
       discoveredEntity && hass
         ? discoverRelatedBoilerSensors(hass, discoveredEntity)
