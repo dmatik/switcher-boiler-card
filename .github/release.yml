@@ -1,22 +1,32 @@
+# Sections for GitHub's generated release notes, in display order.
+# A PR is listed once, under the first section matching one of its labels.
+# Labels are set from the PR title by .github/workflows/label-pr.yml.
 changelog:
     exclude:
         labels:
             - ignore-for-release
-        authors:
-            - octocat
     categories:
-        - title: Breaking Changes 🛠
+        - title: 💥 Breaking Changes
           labels:
               - breaking-change
-        - title: New Features 🎉
+        - title: ✨ New Features
           labels:
               - enhancement
-        - title: Fixes 🐛
+        - title: 🐛 Bug Fixes
           labels:
               - bug
-        - title: Translations 🌍
+        - title: 🌍 Translations
           labels:
               - translations
-        - title: Other Changes
+        - title: 📚 Documentation
+          labels:
+              - documentation
+        - title: 🧰 Maintenance
+          labels:
+              - maintenance
+        - title: ⬆️ Dependency Updates
+          labels:
+              - dependencies
+        - title: 📦 Other Changes
           labels:
               - "*"
