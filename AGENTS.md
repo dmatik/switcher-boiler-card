@@ -36,6 +36,23 @@ Use the `.agents/skills/home-assistant-card/SKILL.md` skill when creating, modif
 - **Full validation**: `npm run test:all` (runs unit tests, Vite build, and Playwright E2E tests).
 - **Local Home Assistant instance**: Configured in `.hass_dev/` (Docker via `npm run start:hass`, port 8123). Do not commit untracked runtime files under `.hass_dev/` (covered by `.gitignore`).
 
+## PR Titles & Release Notes
+
+The Release workflow drafts notes with GitHub's generator, which groups PRs by label (`.github/release.yml`). `.github/workflows/label-pr.yml` sets those labels from the PR title, so use Conventional Commits titles: `type(scope): subject`.
+
+| PR title | Label | Section |
+|---|---|---|
+| any type with `!` (e.g. `feat!:`) | `breaking-change` | 💥 Breaking Changes |
+| `feat`, `perf` | `enhancement` | ✨ New Features |
+| `fix` | `bug` | 🐛 Bug Fixes |
+| scope `localize`, `i18n`, `translations` | `translations` | 🌍 Translations |
+| `docs` | `documentation` | 📚 Documentation |
+| `chore`, `ci`, `build`, `refactor`, `test`, `style` | `maintenance` | 🧰 Maintenance |
+| scope `deps`, `deps-dev` | `dependencies` | ⬆️ Dependency Updates |
+| anything else | none | 📦 Other Changes |
+
+Scope rules win over type rules. Add the `ignore-for-release` label to leave a PR out of the notes. When adding a label to the workflow, create it in the GitHub repository too.
+
 ## Code Review Strategy
 
 Use the `.agents/skills/code-review/SKILL.md` skill for code reviews, PR reviews, and pre-commit audits. It orchestrates three parallel read-only subagents—**UI Developer Expert**, **HA Custom Card Developer Expert**, and **Red Team Expert**—and synthesizes their findings into a single severity-ranked report.
