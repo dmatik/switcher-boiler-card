@@ -53,6 +53,10 @@ The Release workflow drafts notes with GitHub's generator, which groups PRs by l
 
 Scope rules win over type rules. Add the `ignore-for-release` label to leave a PR out of the notes. When adding a label to the workflow, create it in the GitHub repository too.
 
+## Dependabot Handling ("handle Dependabot")
+
+Whenever the user asks to check or handle Dependabot PRs or alerts, follow [`.agents/rules/dependabot-procedure.md`](.agents/rules/dependabot-procedure.md). This is an exception to the usual commit rules: commit to a side branch, push it, open a PR and merge it when green, without asking again.
+
 ## Code Review Strategy
 
 Use the `.agents/skills/code-review/SKILL.md` skill for code reviews, PR reviews, and pre-commit audits. It orchestrates three parallel read-only subagents—**UI Developer Expert**, **HA Custom Card Developer Expert**, and **Red Team Expert**—and synthesizes their findings into a single severity-ranked report.
