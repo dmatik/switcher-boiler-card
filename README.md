@@ -49,7 +49,7 @@ Welcome to our [Smart Home Israel](https://discord.gg/ayZ3Kkg) Discord channel t
 -   Fully supports HA UI Editor (no need to edit YAML code).
 -   Displays remaining time in state field.
 -   Optional Switcher sensors: Shutdown time (duration string or live countdown for `device_class: timestamp` sensors, see `shutdown_time_format`), Auto-off (see `auto_off_time_format`), Current, and Power.
--   Configurable On and Off state content lists to choose which populated sensors (plus Temperature when `icon_sensor` is set) are shown and in what order.
+-   Configurable primary and secondary information (separate On and Off lines) with names, state, populated sensors (plus Temperature when `icon_sensor` is set) and free text, in any order.
 -   Optional icon sensor, very useful to display water temperature (if you have it installed separatelly), instead if icon.
 -   Optional temperature color thresholds when icon sensor is being used.
 -   Optional, configurable color thresholds for Cold and Hot limits, when icon sensor is being used.

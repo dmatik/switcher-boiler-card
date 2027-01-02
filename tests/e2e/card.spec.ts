@@ -492,8 +492,7 @@ test.describe("switcher-boiler-card E2E (Mock HA Harness)", () => {
 
     await page
       .locator("switcher-boiler-card-editor")
-      .locator('ha-expansion-panel[data-section="content"] ha-form')
-      .first()
+      .locator('ha-form[data-section="lines"]')
       .evaluate((form: any) => {
         form.dispatchEvent(
           new CustomEvent("value-changed", {
