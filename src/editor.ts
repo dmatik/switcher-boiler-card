@@ -95,6 +95,10 @@ const fireEvent = (
 
 export class SwitcherBoilerCardEditor extends LitElement {
   @state() _config: LovelaceCardConfig = {} as LovelaceCardConfig;
+  private _linesSchemaCache?: {
+    key: string;
+    schema: Array<Record<string, any>>;
+  };
   private _contentSchemaCache?: {
     key: string;
     schema: Array<Record<string, any>>;
@@ -186,11 +190,35 @@ export class SwitcherBoilerCardEditor extends LitElement {
     ];
   }
 
-  _getContentSchema() {
+  _getLinesSchema() {
     const usedTokens = LINE_KEYS.reduce<string[]>(
       (tokens, key) => tokens.concat(this._lineTokens(key)),
       []
     );
+    const cacheKey = JSON.stringify([
+      this.hass?.locale?.language ?? "",
+      this._config.entity ?? "",
+      ...SENSOR_OPTIONS.map(({ configKey }) => Boolean(this._config[configKey])),
+      usedTokens,
+    ]);
+    if (this._linesSchemaCache?.key === cacheKey) {
+      return this._linesSchemaCache.schema;
+    }
+    const lineSelector = {
+      select: {
+        multiple: true,
+        reorder: true,
+        custom_value: true,
+        mode: "dropdown",
+        options: this._lineOptions(usedTokens),
+      },
+    };
+    const schema = LINE_KEYS.map((name) => ({ name, selector: lineSelector }));
+    this._linesSchemaCache = { key: cacheKey, schema };
+    return schema;
+  }
+
+  _getContentSchema() {
     const cacheKey = JSON.stringify([
       this.hass?.locale?.language ?? "",
       this._config.entity ?? "",
@@ -202,23 +230,11 @@ export class SwitcherBoilerCardEditor extends LitElement {
       Boolean(this._config.color_thresholds),
       this._config.cold_threshold ?? DEFAULT_COLD_THRESHOLD,
       this._config.hot_threshold ?? DEFAULT_HOT_THRESHOLD,
-      usedTokens,
     ]);
     if (this._contentSchemaCache?.key === cacheKey) {
       return this._contentSchemaCache.schema;
     }
-    const lineSelector = {
-      select: {
-        multiple: true,
-        reorder: true,
-        custom_value: true,
-        mode: "dropdown",
-        options: this._lineOptions(usedTokens),
-      },
-    };
-
     const schema: Array<Record<string, any>> = [
-      ...LINE_KEYS.map((name) => ({ name, selector: lineSelector })),
       {
         name: "icon",
         selector: { icon: {} },
@@ -344,6 +360,16 @@ export class SwitcherBoilerCardEditor extends LitElement {
           @value-changed=${this._valueChanged}
         ></ha-form>
 
+        <ha-form
+          data-section="lines"
+          .hass=${this.hass}
+          .data=${data}
+          .schema=${this._getLinesSchema()}
+          .computeLabel=${this._computeLabelCallback}
+          .computeHelper=${this._computeHelperCallback}
+          @value-changed=${this._valueChanged}
+        ></ha-form>
+
         <ha-expansion-panel
           outlined
           data-section="sensors"
@@ -373,7 +399,6 @@ export class SwitcherBoilerCardEditor extends LitElement {
               .data=${data}
               .schema=${this._getContentSchema()}
               .computeLabel=${this._computeLabelCallback}
-              .computeHelper=${this._computeHelperCallback}
               @value-changed=${this._valueChanged}
             ></ha-form>
             ${this._renderTimerValues()}

@@ -45,18 +45,18 @@ describe("SwitcherBoilerCardEditor", () => {
       schema: Array<Record<string, any>>;
     };
 
-    const contentForm = (editor: SwitcherBoilerCardEditor) =>
+    const linesForm = (editor: SwitcherBoilerCardEditor) =>
       editor.shadowRoot!.querySelector(
-        'ha-expansion-panel[data-section="content"] ha-form'
+        'ha-form[data-section="lines"]'
       ) as Form;
 
     function change(
       editor: SwitcherBoilerCardEditor,
       value: Record<string, unknown>
     ) {
-      contentForm(editor).dispatchEvent(
+      linesForm(editor).dispatchEvent(
         new CustomEvent("value-changed", {
-          detail: { value: { ...contentForm(editor).data, ...value } },
+          detail: { value: { ...linesForm(editor).data, ...value } },
         })
       );
     }
@@ -74,7 +74,7 @@ describe("SwitcherBoilerCardEditor", () => {
       const { editor } = await mountWithEvents({
         power: DEFAULT_POWER_ENTITY,
       });
-      const fields = contentForm(editor).schema.filter((f) =>
+      const fields = linesForm(editor).schema.filter((f) =>
         LINES.includes(f.name)
       );
 
@@ -101,7 +101,7 @@ describe("SwitcherBoilerCardEditor", () => {
     it("shows default chips for unset lines without changing the config", async () => {
       const { editor, events } = await mountWithEvents({});
 
-      expect(contentForm(editor).data).toMatchObject({
+      expect(linesForm(editor).data).toMatchObject({
         primary: ["___name:entity___"],
         on_secondary: ["___state___"],
         off_secondary: ["___state___"],
@@ -118,7 +118,7 @@ describe("SwitcherBoilerCardEditor", () => {
       });
       await editor.updateComplete;
 
-      expect(contentForm(editor).data.primary).toEqual([
+      expect(linesForm(editor).data.primary).toEqual([
         "___name:device___",
         "___name:entity___",
       ]);
@@ -130,7 +130,7 @@ describe("SwitcherBoilerCardEditor", () => {
         power: DEFAULT_POWER_ENTITY,
         on_state_content: ["power"],
       });
-      expect(contentForm(editor).data).toMatchObject({
+      expect(linesForm(editor).data).toMatchObject({
         primary: ["Boiler"],
         on_secondary: ["___sensor:power___"],
       });
@@ -252,7 +252,7 @@ describe("SwitcherBoilerCardEditor", () => {
     expect(editor._config.timer_values).toEqual(["15", "30", "45", "60"]);
   });
 
-  it("renders entity outside sections, followed by collapsed Sensors and Content panels", async () => {
+  it("renders entity and the three lines outside sections, followed by collapsed Sensors and Content panels", async () => {
     const editor = await mountEditor();
     const configRoot = editor.shadowRoot!.querySelector(".card-config")!;
     const children = Array.from(configRoot.children).map((el) => ({
@@ -262,6 +262,7 @@ describe("SwitcherBoilerCardEditor", () => {
 
     expect(children).toEqual([
       { tag: "ha-form", section: "entity" },
+      { tag: "ha-form", section: "lines" },
       { tag: "ha-expansion-panel", section: "sensors" },
       { tag: "ha-expansion-panel", section: "content" },
     ]);
@@ -270,6 +271,15 @@ describe("SwitcherBoilerCardEditor", () => {
       'ha-form[data-section="entity"]'
     ) as HTMLElement & { schema: Array<{ name: string }> };
     expect(entityForm.schema.map((f) => f.name)).toEqual(["entity"]);
+
+    const linesForm = configRoot.querySelector(
+      'ha-form[data-section="lines"]'
+    ) as HTMLElement & { schema: Array<{ name: string }> };
+    expect(linesForm.schema.map((f) => f.name)).toEqual([
+      "primary",
+      "on_secondary",
+      "off_secondary",
+    ]);
 
     const sensorsPanel = configRoot.querySelector(
       'ha-expansion-panel[data-section="sensors"]'
@@ -296,6 +306,12 @@ describe("SwitcherBoilerCardEditor", () => {
         selector?: Record<string, any>;
       }>;
     };
+    const byLineName = (name: string) =>
+      (
+        editor.shadowRoot!.querySelector(
+          'ha-form[data-section="lines"]'
+        ) as SchemaForm
+      ).schema.find((f) => f.name === name);
     const sensorsForm = editor.shadowRoot!.querySelector(
       'ha-expansion-panel[data-section="sensors"] ha-form'
     ) as SchemaForm;
@@ -348,9 +364,6 @@ describe("SwitcherBoilerCardEditor", () => {
 
     const baseContentNames = contentForm.schema.map((f) => f.name);
     expect(baseContentNames).toEqual([
-      "primary",
-      "on_secondary",
-      "off_secondary",
       "icon",
       "color",
     ]);
@@ -369,9 +382,6 @@ describe("SwitcherBoilerCardEditor", () => {
 
     const withSensors = contentForm.schema.map((f) => f.name);
     expect(withSensors).toEqual([
-      "primary",
-      "on_secondary",
-      "off_secondary",
       "icon",
       "color",
       "shutdown_time_format",
@@ -387,7 +397,7 @@ describe("SwitcherBoilerCardEditor", () => {
       "icon_sensor",
     ]);
 
-    const onSelector = byContentName("on_secondary")?.selector?.select;
+    const onSelector = byLineName("on_secondary")?.selector?.select;
     expect(
       onSelector.options.map((o: { value: string }) => o.value).slice(4)
     ).toEqual([
@@ -542,10 +552,10 @@ describe("SwitcherBoilerCardEditor", () => {
     await editor.updateComplete;
     editor.requestUpdate();
     await editor.updateComplete;
-    const contentForm = editor.shadowRoot!.querySelector(
-      'ha-expansion-panel[data-section="content"] ha-form'
+    const linesForm = editor.shadowRoot!.querySelector(
+      'ha-form[data-section="lines"]'
     ) as unknown as { schema: Array<{ name: string; selector?: { select?: { options: Array<{ value: string; label: string }> } } }> };
-    const onStateField = contentForm.schema.find(
+    const onStateField = linesForm.schema.find(
       (f) => f.name === "on_secondary"
     );
     expect(onStateField?.selector?.select?.options[4]).toEqual({
