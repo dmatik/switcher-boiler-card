@@ -490,6 +490,10 @@ if (!customElements.get("ha-form")) {
       get computeLabel() {
         return this._computeLabel;
       }
+      set computeHelper(val) {
+        this._computeHelper = val;
+        this._render();
+      }
 
       _formatValue(field, rawValue) {
         if (!rawValue) return "";
@@ -580,6 +584,7 @@ if (!customElements.get("ha-form")) {
         if (sel.select?.multiple) {
           const options = sel.select.options || [];
           const selected = Array.isArray(val) ? val : [];
+          const helper = this._computeHelper?.(field);
           const chips = selected
             .map((key) => {
               const opt = options.find((o) => o.value === key);
@@ -600,6 +605,7 @@ if (!customElements.get("ha-form")) {
                 ${chips}
                 <span class="add-chip">${renderMdiSvg("mdi:plus")}<span>Add</span></span>
               </div>
+              ${helper ? `<div class="external-helper">${helper}</div>` : ""}
             </div>
           `;
         }
@@ -720,6 +726,7 @@ if (!customElements.get("ha-form")) {
               flex-direction: column;
               gap: 8px;
             }
+            .external-helper { font-size: 12px; opacity: 0.7; padding-top: 4px; }
             .external-label {
               font-size: 14px;
               font-weight: 500;
@@ -936,7 +943,7 @@ function createSharedConfig() {
   return {
     type: "custom:switcher-boiler-card",
     entity: "switch.switcher_boiler",
-    name: "Boiler",
+    primary: "Boiler",
     icon: "mdi:waves",
     shutdown_time: "sensor.switcher_boiler_shutdown_time",
     shutdown_time_format: "short",
@@ -945,8 +952,11 @@ function createSharedConfig() {
     current: "sensor.switcher_boiler_electric_current",
     power: "sensor.switcher_boiler_power_consumption",
     icon_sensor: "sensor.boiler_temperature",
-    on_state_content: ["shutdown_time", "current"],
-    off_state_content: ["state"],
+    on_secondary: [
+      { type: "sensor", sensor: "shutdown_time" },
+      { type: "sensor", sensor: "current" },
+    ],
+    off_secondary: [{ type: "state" }],
     color_thresholds: true,
     cold_threshold: 20,
     hot_threshold: 50,

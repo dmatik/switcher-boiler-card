@@ -22,6 +22,7 @@ Use the `.agents/skills/home-assistant-card/SKILL.md` skill when creating, modif
 - **Lazy-Loaded HA Tile Elements** (`src/ha-tile-loader.ts`):
   - Home Assistant lazy-loads `<ha-tile-container>`, `<ha-tile-icon>`, `<ha-tile-info>`, `<ha-control-button-group>`, and `<ha-control-button>` per view.
   - Preserve `ensureTileElementsLoaded()` (which calls `window.loadCardHelpers()` and `customElements.whenDefined` with a timeout guard) so the card renders reliably even on views without core Tile cards.
+- **Card lines** (`src/entity-content.ts`): `primary`, `on_secondary` and `off_secondary` hold HA's entity content parts plus a `sensor` type. The legacy `name` and `on/off_state_content` keys are converted by `migrateCardConfig` and must keep working. Do not rely on HA 2027.1 components: `hacs.json` still supports older versions.
 - **Visual Editor** (`src/editor.ts`):
   - Uses Home Assistant `ha-form` schemas (`entity`, `text`, `icon`, `ui_color`, `boolean`, etc.) and dispatches `config-changed` events with the updated config.
   - Keep `src/translations/*.json` and `src/localize.ts` in sync when adding or renaming editor fields/options.
@@ -34,6 +35,7 @@ Use the `.agents/skills/home-assistant-card/SKILL.md` skill when creating, modif
 - **E2E tests** (`tests/e2e/card.spec.ts`): Playwright against `tests/e2e/harness/server.mjs` on `http://127.0.0.1:4173` (`playwright.config.ts`).
   - Run: `npm run test:e2e`
 - **Full validation**: `npm run test:all` (runs unit tests, Vite build, and Playwright E2E tests).
+- **Pre-release Home Assistant**: `npm run start:hass:beta` / `start:hass:dev` (`scripts/start-hass.mjs`) run a copy of `.hass_dev` kept in the ignored `.hass_run/`.
 - **Local Home Assistant instance**: Configured in `.hass_dev/` (Docker via `npm run start:hass`, port 8123). Do not commit untracked runtime files under `.hass_dev/` (covered by `.gitignore`).
 
 ## PR Titles & Release Notes

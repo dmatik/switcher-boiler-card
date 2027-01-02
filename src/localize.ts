@@ -18,14 +18,39 @@ const TRANSLATIONS: Record<SupportedLanguage, Record<LocalizeKey, string>> = {
  * built-in translations (e.g. when an integration lacks translations for that
  * language and HA falls back to English).
  */
+// New in HA 2027.1: older versions lack them and it falls back to English.
+const LINE_LABEL_KEYS: readonly LocalizeKey[] = [
+  "primary",
+  "on_secondary",
+  "off_secondary",
+  "name_entity",
+  "name_device",
+  "name_parent_device",
+  "name_area",
+  "name_floor",
+];
+
 const PREFER_LOCAL_KEYS: Partial<
   Record<SupportedLanguage, ReadonlySet<LocalizeKey>>
 > = {
-  he: new Set(["shutdown_time", "auto_off", "current"]),
-  ru: new Set(["shutdown_time", "auto_off"]),
+  he: new Set<LocalizeKey>([
+    "shutdown_time",
+    "auto_off",
+    "current",
+    ...LINE_LABEL_KEYS,
+  ]),
+  ru: new Set<LocalizeKey>(["shutdown_time", "auto_off", ...LINE_LABEL_KEYS]),
 };
 
+const HA_NAME_PART = "ui.components.entity.entity-content-picker.parts.name";
+
 const HA_LOCALIZE_KEYS: Partial<Record<LocalizeKey, readonly string[]>> = {
+  primary: ["ui.panel.lovelace.editor.card.tile.primary"],
+  name_entity: [`${HA_NAME_PART}.entity`],
+  name_device: [`${HA_NAME_PART}.device`],
+  name_parent_device: [`${HA_NAME_PART}.parent_device`],
+  name_area: [`${HA_NAME_PART}.area`],
+  name_floor: [`${HA_NAME_PART}.floor`],
   shutdown_time: ["component.switcher_kis.entity.sensor.shutdown_time.name"],
   auto_off: ["component.switcher_kis.entity.sensor.auto_off.name"],
   current: [
@@ -55,8 +80,8 @@ const HA_LOCALIZE_KEYS: Partial<Record<LocalizeKey, readonly string[]>> = {
 };
 
 const COMPOSITE_STATE_CONTENT_KEYS: Partial<Record<LocalizeKey, string>> = {
-  on_state_content: "component.switch.entity_component._.state.on",
-  off_state_content: "component.switch.entity_component._.state.off",
+  on_secondary: "component.switch.entity_component._.state.on",
+  off_secondary: "component.switch.entity_component._.state.off",
 };
 
 function getLanguage(hass?: HomeAssistant): string {
@@ -95,13 +120,13 @@ export function localizeField(
 
   const stateKey = COMPOSITE_STATE_CONTENT_KEYS[key];
   if (stateKey) {
-    const stateContent = haLocalize(
+    const secondary = haLocalize(
       hass,
-      "ui.panel.lovelace.editor.card.tile.state_content"
+      "ui.panel.lovelace.editor.card.tile.secondary"
     );
     const stateLabel = haLocalize(hass, stateKey);
-    if (stateContent && stateLabel) {
-      return `${stateContent} - ${stateLabel}`;
+    if (secondary && stateLabel) {
+      return `${secondary} - ${stateLabel}`;
     }
     return getFallback(key, hass);
   }

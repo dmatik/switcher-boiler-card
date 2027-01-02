@@ -16,6 +16,8 @@
 __pycache__/
 *.pyc
 .hass_dev/www/community/*
+# Per-channel copies of .hass_dev for pre-release Home Assistant
+.hass_run/
 
 dist/
 .vscode

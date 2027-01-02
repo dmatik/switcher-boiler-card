@@ -436,4 +436,84 @@ test.describe("switcher-boiler-card E2E (Mock HA Harness)", () => {
     const card = page.locator("switcher-boiler-card");
     await expect(card.locator("#name")).toHaveText("Switcher Boiler (Kitchen)");
   });
+
+  test("renders an old and a new config the same way side by side", async ({
+    page,
+  }) => {
+    await page.goto("/tests/e2e/harness/index.html");
+    await page.evaluate(() => {
+      const shared = {
+        auto_off: "sensor.switcher_boiler_auto_off",
+        current: "sensor.switcher_boiler_electric_current",
+      };
+      window.__e2e.mountCard({
+        ...shared,
+        off_state_content: ["auto_off", "current"],
+      });
+      const stage = document.getElementById("stage")!;
+      const oldCard = stage.firstElementChild as any;
+      const newCard = document.createElement("switcher-boiler-card") as any;
+      newCard.hass = oldCard.hass;
+      newCard.setConfig({
+        ...shared,
+        type: "custom:switcher-boiler-card",
+        entity: "switch.switcher_boiler",
+        primary: "Boiler",
+        off_secondary: [
+          { type: "sensor", sensor: "auto_off" },
+          { type: "sensor", sensor: "current" },
+        ],
+      });
+      stage.appendChild(newCard);
+    });
+
+    const cards = page.locator("switcher-boiler-card");
+    await expect(cards).toHaveCount(2);
+    for (const card of await cards.all()) {
+      await expect(card.locator("#name")).toHaveText("Boiler");
+      await expect(card.locator("#state")).toHaveText("5:00 • 0A");
+    }
+  });
+
+  test("editor saves an old config with the new keys on the first edit", async ({
+    page,
+  }) => {
+    await page.goto("/tests/e2e/harness/index.html");
+    await page.evaluate(() => {
+      window.__e2e.mountEditor({
+        name: "Boiler",
+        off_state_content: ["state"],
+      });
+    });
+
+    expect(await page.evaluate(() => window.__e2e.configChangedEvents)).toEqual(
+      []
+    );
+
+    await page
+      .locator("switcher-boiler-card-editor")
+      .locator('ha-expansion-panel[data-section="content"] ha-form')
+      .first()
+      .evaluate((form: any) => {
+        form.dispatchEvent(
+          new CustomEvent("value-changed", {
+            detail: {
+              value: {
+                ...form.data,
+                on_secondary: ["___state___", "Heating"],
+              },
+            },
+          })
+        );
+      });
+
+    const events = await page.evaluate(() => window.__e2e.configChangedEvents);
+    expect(events[0].config).toMatchObject({
+      primary: "Boiler",
+      on_secondary: [{ type: "state" }, { type: "text", text: "Heating" }],
+      off_secondary: [{ type: "state" }],
+    });
+    expect(events[0].config).not.toHaveProperty("name");
+    expect(events[0].config).not.toHaveProperty("off_state_content");
+  });
 });
