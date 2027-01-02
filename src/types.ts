@@ -19,6 +19,23 @@ export type EntityNameItem =
 /** Card `name`: a custom string, one composed part, or a list of parts. */
 export type EntityNameConfig = string | EntityNameItem | EntityNameItem[];
 
+export type SensorKey =
+  | "shutdown_time"
+  | "auto_off"
+  | "current"
+  | "power"
+  | "temperature";
+
+/** One part of a card line: Home Assistant's part format, plus `sensor`. */
+export type ContentPart =
+  | { type: "name"; name: string }
+  | { type: "state" }
+  | { type: "sensor"; sensor: SensorKey }
+  | { type: "text"; text: string };
+
+/** Card line: literal text, a list of parts, or `false` to hide it. */
+export type LineContent = false | string | ContentPart[];
+
 export interface HomeAssistant {
   states: HassEntityStates;
   entities?: Record<string, EntityRegistryDisplayEntry>;

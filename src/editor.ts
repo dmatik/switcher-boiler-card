@@ -3,27 +3,48 @@ import { property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import styles from "./editor.styles";
 import { localizeField, type LocalizeKey, withOptional } from "./localize";
-import type { HomeAssistant, LovelaceCardConfig } from "./types";
+import {
+  isHiddenLine,
+  lineParts,
+  migrateCardConfig,
+  partToToken,
+  tokenToPart,
+} from "./entity-content";
+import type {
+  HomeAssistant,
+  LineContent,
+  LovelaceCardConfig,
+  SensorKey,
+} from "./types";
 import {
   AUTO_SENSOR_FIELDS,
   DEFAULT_COLD_THRESHOLD,
   DEFAULT_HOT_THRESHOLD,
   DEFAULT_STATE_CONTENT,
   discoverRelatedBoilerSensors,
+  getEntityState,
   getNormalizedTimerValues,
   parseFiniteNumber,
 } from "./utils";
 
-const STATE_CONTENT_FIELDS: Array<{
+const SENSOR_OPTIONS: Array<{
   configKey: string;
-  optionKey: LocalizeKey;
+  sensor: SensorKey & LocalizeKey;
 }> = [
-  { configKey: "shutdown_time", optionKey: "shutdown_time" },
-  { configKey: "auto_off", optionKey: "auto_off" },
-  { configKey: "current", optionKey: "current" },
-  { configKey: "power", optionKey: "power" },
-  { configKey: "icon_sensor", optionKey: "temperature" },
+  { configKey: "shutdown_time", sensor: "shutdown_time" },
+  { configKey: "auto_off", sensor: "auto_off" },
+  { configKey: "current", sensor: "current" },
+  { configKey: "power", sensor: "power" },
+  { configKey: "icon_sensor", sensor: "temperature" },
 ];
+
+const NAME_TYPES = ["entity", "device", "area", "floor"];
+
+const LINE_KEYS = ["primary", "on_secondary", "off_secondary"] as const;
+type LineKey = (typeof LINE_KEYS)[number];
+
+const isStringList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
 
 const ENTITY_SCHEMA = [
   { name: "entity", selector: { entity: { domain: ["switch"] } } },
@@ -84,20 +105,11 @@ export class SwitcherBoilerCardEditor extends LitElement {
   static styles = styles;
 
   setConfig(config: LovelaceCardConfig) {
-    const validKeys = new Set(this._getPopulatedStateContentKeys(config));
     this._config = {
-      ...config,
+      ...migrateCardConfig(config),
       // The card renders `short` when the key is absent, so show that in the UI.
       shutdown_time_format: config.shutdown_time_format ?? "short",
       auto_off_time_format: config.auto_off_time_format ?? "short",
-      on_state_content: this._normalizeStateContent(
-        config.on_state_content,
-        validKeys
-      ),
-      off_state_content: this._normalizeStateContent(
-        config.off_state_content,
-        validKeys
-      ),
       show_buttons: config.show_buttons ?? true,
       cold_threshold: coerceNumberOrDefault(
         config.cold_threshold,
@@ -112,35 +124,73 @@ export class SwitcherBoilerCardEditor extends LitElement {
     };
   }
 
-  private _getPopulatedStateContentKeys(config: LovelaceCardConfig): string[] {
-    return [
-      DEFAULT_STATE_CONTENT,
-      ...STATE_CONTENT_FIELDS.filter(({ configKey }) =>
-        Boolean(config[configKey])
-      ).map(({ optionKey }) => optionKey),
-    ];
+  private _defaultTokens(key: LineKey): string[] {
+    if (key !== "primary") return [partToToken({ type: "state" })];
+
+    // Mirrors the friendly name, which is the device and entity names combined.
+    const entity = partToToken({ type: "name", name: "entity" });
+    const stateObj = getEntityState(this.hass, this._config.entity);
+    const format = this.hass?.formatEntityName?.bind(this.hass);
+    if (!stateObj || !format) return [entity];
+    const deviceName = format(stateObj, { type: "device" });
+    const entityName = format(stateObj, { type: "entity" });
+    return deviceName && entityName && deviceName !== entityName
+      ? [partToToken({ type: "name", name: "device" }), entity]
+      : [entity];
   }
 
-  private _normalizeStateContent(
-    rawValue: unknown,
-    validKeys: Set<string>
-  ): string[] {
-    const items = Array.isArray(rawValue)
-      ? rawValue
-      : typeof rawValue === "string" && rawValue
-        ? [rawValue]
-        : [];
-    const filtered = [
-      ...new Set(
-        items.filter(
-          (key): key is string => typeof key === "string" && validKeys.has(key)
-        )
-      ),
+  // The chips picker handles strings only, so lines are edited as tokens.
+  private _lineTokens(key: LineKey): string[] {
+    const content: LineContent | undefined = this._config[key];
+    if (content === undefined) return this._defaultTokens(key);
+    if (isHiddenLine(content)) return [];
+    if (typeof content === "string") return [content];
+    return lineParts(content).map(partToToken);
+  }
+
+  private _formData(): LovelaceCardConfig {
+    const data: LovelaceCardConfig = { ...this._config };
+    for (const key of LINE_KEYS) {
+      data[key] = this._lineTokens(key);
+    }
+    return data;
+  }
+
+  private _lineOptions(usedTokens: string[]) {
+    const usedParts = usedTokens.map(tokenToPart);
+    const names = [...NAME_TYPES];
+    if (
+      usedParts.some((p) => p.type === "name" && p.name === "parent_device")
+    ) {
+      names.push("parent_device");
+    }
+    const sensors = SENSOR_OPTIONS.filter(
+      ({ configKey, sensor }) =>
+        Boolean(this._config[configKey]) ||
+        usedParts.some((p) => p.type === "sensor" && p.sensor === sensor)
+    );
+
+    return [
+      ...names.map((name) => ({
+        value: partToToken({ type: "name", name }),
+        label: localizeField(this.hass, `name_${name}` as LocalizeKey),
+      })),
+      {
+        value: partToToken({ type: "state" }),
+        label: localizeField(this.hass, DEFAULT_STATE_CONTENT),
+      },
+      ...sensors.map(({ sensor }) => ({
+        value: partToToken({ type: "sensor", sensor }),
+        label: localizeField(this.hass, sensor),
+      })),
     ];
-    return filtered.length > 0 ? filtered : [DEFAULT_STATE_CONTENT];
   }
 
   _getContentSchema() {
+    const usedTokens = LINE_KEYS.reduce<string[]>(
+      (tokens, key) => tokens.concat(this._lineTokens(key)),
+      []
+    );
     const cacheKey = JSON.stringify([
       this.hass?.locale?.language ?? "",
       this._config.entity ?? "",
@@ -152,38 +202,23 @@ export class SwitcherBoilerCardEditor extends LitElement {
       Boolean(this._config.color_thresholds),
       this._config.cold_threshold ?? DEFAULT_COLD_THRESHOLD,
       this._config.hot_threshold ?? DEFAULT_HOT_THRESHOLD,
+      usedTokens,
     ]);
     if (this._contentSchemaCache?.key === cacheKey) {
       return this._contentSchemaCache.schema;
     }
-    const stateContentOptions = [
-      {
-        value: DEFAULT_STATE_CONTENT,
-        label: localizeField(this.hass, DEFAULT_STATE_CONTENT),
-      },
-      ...STATE_CONTENT_FIELDS.filter(({ configKey }) =>
-        Boolean(this._config[configKey])
-      ).map(({ optionKey }) => ({
-        value: optionKey,
-        label: localizeField(this.hass, optionKey),
-      })),
-    ];
-
-    const stateContentSelector = {
+    const lineSelector = {
       select: {
         multiple: true,
         reorder: true,
+        custom_value: true,
         mode: "dropdown",
-        options: stateContentOptions,
+        options: this._lineOptions(usedTokens),
       },
     };
 
     const schema: Array<Record<string, any>> = [
-      {
-        name: "name",
-        selector: { entity_name: {} },
-        context: { entity: "entity" },
-      },
+      ...LINE_KEYS.map((name) => ({ name, selector: lineSelector })),
       {
         name: "icon",
         selector: { icon: {} },
@@ -199,8 +234,6 @@ export class SwitcherBoilerCardEditor extends LitElement {
           },
         },
       },
-      { name: "on_state_content", selector: stateContentSelector },
-      { name: "off_state_content", selector: stateContentSelector },
     ];
 
     if (this._config.shutdown_time) {
@@ -298,12 +331,14 @@ export class SwitcherBoilerCardEditor extends LitElement {
       return html``;
     }
 
+    const data = this._formData();
+
     return html`
       <div class="card-config">
         <ha-form
           data-section="entity"
           .hass=${this.hass}
-          .data=${this._config}
+          .data=${data}
           .schema=${ENTITY_SCHEMA}
           .computeLabel=${this._computeLabelCallback}
           @value-changed=${this._valueChanged}
@@ -318,7 +353,7 @@ export class SwitcherBoilerCardEditor extends LitElement {
           <div class="panel-content">
             <ha-form
               .hass=${this.hass}
-              .data=${this._config}
+              .data=${data}
               .schema=${SENSORS_SCHEMA}
               .computeLabel=${this._computeLabelCallback}
               @value-changed=${this._valueChanged}
@@ -335,16 +370,17 @@ export class SwitcherBoilerCardEditor extends LitElement {
           <div class="panel-content">
             <ha-form
               .hass=${this.hass}
-              .data=${this._config}
+              .data=${data}
               .schema=${this._getContentSchema()}
               .computeLabel=${this._computeLabelCallback}
+              .computeHelper=${this._computeHelperCallback}
               @value-changed=${this._valueChanged}
             ></ha-form>
             ${this._renderTimerValues()}
             <ha-form
               class="show-buttons-form"
               .hass=${this.hass}
-              .data=${this._config}
+              .data=${data}
               .schema=${BUTTONS_SCHEMA}
               .computeLabel=${this._computeLabelCallback}
               @value-changed=${this._valueChanged}
@@ -412,9 +448,42 @@ export class SwitcherBoilerCardEditor extends LitElement {
 
     this._valueChanged(
       new CustomEvent("value-changed", {
-        detail: { value: { ...this._config, timer_values: normalizedValues } },
+        detail: {
+          value: { ...this._formData(), timer_values: normalizedValues },
+        },
       })
     );
+  }
+
+  // Turns the edited tokens back into parts. A line that was not touched keeps
+  // its stored value, so other edits never rewrite it.
+  private _applyLines(nextConfig: LovelaceCardConfig): void {
+    const cleared: string[] = SENSOR_OPTIONS.filter(
+      ({ configKey }) => this._config[configKey] && !nextConfig[configKey]
+    ).map(({ sensor }) => partToToken({ type: "sensor", sensor }));
+
+    for (const key of LINE_KEYS) {
+      const previous = this._lineTokens(key);
+      const edited: unknown = nextConfig[key];
+      const tokens = isStringList(edited) ? edited : previous;
+      const kept = tokens.filter((token) => !cleared.includes(token));
+      const unchanged =
+        kept.length === previous.length &&
+        kept.every((token, index) => token === previous[index]);
+
+      let value: LineContent | undefined = this._config[key];
+      if (!unchanged) {
+        // A line emptied by removing a sensor goes back to its default.
+        const emptiedByCleanup = kept.length === 0 && tokens.length > 0;
+        value = emptiedByCleanup ? undefined : kept.map(tokenToPart);
+      }
+
+      if (value === undefined) {
+        delete nextConfig[key];
+      } else {
+        nextConfig[key] = value;
+      }
+    }
   }
 
   _valueChanged = (ev: CustomEvent) => {
@@ -438,20 +507,7 @@ export class SwitcherBoilerCardEditor extends LitElement {
       }
     }
 
-    if (nextConfig.name === undefined) {
-      delete nextConfig.name;
-    }
-
-    const validKeys = new Set(this._getPopulatedStateContentKeys(nextConfig));
-
-    nextConfig.on_state_content = this._normalizeStateContent(
-      nextConfig.on_state_content,
-      validKeys
-    );
-    nextConfig.off_state_content = this._normalizeStateContent(
-      nextConfig.off_state_content,
-      validKeys
-    );
+    this._applyLines(nextConfig);
 
     const prevCold = coerceNumberOrDefault(
       this._config?.cold_threshold,
@@ -489,6 +545,11 @@ export class SwitcherBoilerCardEditor extends LitElement {
     fireEvent(this, "config-changed", { config: nextConfig });
   };
 
+  _computeHelperCallback = (schema: { name: string }) =>
+    (LINE_KEYS as readonly string[]).includes(schema.name)
+      ? localizeField(this.hass, "content_helper")
+      : undefined;
+
   _computeLabelCallback = (schema: { name: string }) => {
     const { name } = schema;
     switch (name) {
@@ -498,8 +559,9 @@ export class SwitcherBoilerCardEditor extends LitElement {
       case "auto_off_time_format":
       case "current":
       case "power":
-      case "on_state_content":
-      case "off_state_content":
+      case "primary":
+      case "on_secondary":
+      case "off_secondary":
       case "icon_sensor":
       case "color_thresholds":
       case "temp_resolution":

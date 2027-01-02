@@ -119,15 +119,15 @@ describe("SwitcherBoilerCard", () => {
     it("exposes expected stub config, card size, grid options, and editor element", () => {
       expect(SwitcherBoilerCard.getStubConfig()).toMatchObject({
         type: "custom:switcher-boiler-card",
-        name: { type: "entity" },
+        primary: [{ type: "name", name: "entity" }],
         shutdown_time: "",
         shutdown_time_format: "short",
         auto_off: "",
         auto_off_time_format: "short",
         current: "",
         power: "",
-        on_state_content: ["state"],
-        off_state_content: ["state"],
+        on_secondary: [{ type: "state" }],
+        off_secondary: [{ type: "state" }],
         cold_threshold: 20,
         hot_threshold: 50,
         temp_resolution: 1,
@@ -600,6 +600,143 @@ describe("SwitcherBoilerCard", () => {
       expect(tileIcon.style.getPropertyValue("--tile-icon-color")).toBe(
         "var(--red-color, #f44336)"
       );
+    });
+  });
+
+  describe("primary and secondary information", () => {
+    const text = (card: SwitcherBoilerCard, selector: string) =>
+      card.shadowRoot!.querySelector(selector)?.textContent?.trim();
+    const onState = () => ({
+      [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "on", {
+        friendly_name: "Switcher Boiler",
+      }),
+    });
+
+    it("shows any content on either line", async () => {
+      const card = await mountCard(
+        {
+          name: undefined,
+          power: DEFAULT_POWER_ENTITY,
+          auto_off: DEFAULT_AUTO_OFF_ENTITY,
+          primary: [
+            { type: "sensor", sensor: "power" },
+            { type: "sensor", sensor: "auto_off" },
+          ],
+          off_secondary: [{ type: "text", text: "Hot water" }],
+        },
+        {}
+      );
+
+      expect(text(card, "#name")).toBe("0W • 5:00");
+      expect(text(card, "#state")).toBe("Hot water");
+    });
+
+    it("picks the secondary line by switch state", async () => {
+      const config = {
+        on_secondary: [{ type: "text", text: "Heating" }],
+        off_secondary: [{ type: "text", text: "Idle" }],
+      };
+      expect(text(await mountCard(config), "#state")).toBe("Idle");
+      expect(
+        text(await mountCard(config, { states: onState() }), "#state")
+      ).toBe("Heating");
+    });
+
+    it("ticks a countdown shown in the primary line", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-01-01T12:00:00.000Z"));
+      const card = await mountCard({
+        name: undefined,
+        shutdown_time: DEFAULT_SHUTDOWN_TIME_ENTITY,
+        shutdown_time_format: "hh:mm:ss",
+        primary: [{ type: "sensor", sensor: "shutdown_time" }],
+      }, {
+        states: {
+          [DEFAULT_SHUTDOWN_TIME_ENTITY]: makeEntity(
+            DEFAULT_SHUTDOWN_TIME_ENTITY,
+            "2026-01-01T12:01:00.000Z",
+            { device_class: "timestamp" }
+          ),
+        },
+      });
+
+      expect(text(card, "#name")).toBe("00:01:00");
+      vi.advanceTimersByTime(1000);
+      await card.updateComplete;
+      expect(text(card, "#name")).toBe("00:00:59");
+    });
+
+    it("drops the slot of a hidden line and keeps the card labelled", async () => {
+      const card = await mountCard({
+        name: undefined,
+        primary: [],
+        off_secondary: false,
+      });
+
+      expect(card.shadowRoot!.querySelector('[slot="primary"]')).toBeNull();
+      expect(card.shadowRoot!.querySelector('[slot="secondary"]')).toBeNull();
+      expect(
+        card.shadowRoot!.querySelector("ha-card")!.getAttribute("aria-label")
+      ).toBe("Switcher Boiler");
+    });
+
+    it("falls back when a configured line resolves to nothing", async () => {
+      const card = await mountCard({
+        name: undefined,
+        primary: [{ type: "sensor", sensor: "power" }],
+        off_secondary: [{ type: "sensor", sensor: "current" }],
+      });
+
+      expect(text(card, "#name")).toBe("Switcher Boiler");
+      expect(text(card, "#state")).toBe("Off");
+    });
+
+    it("keeps primary text and shows only Unavailable as secondary", async () => {
+      const card = await mountCard(
+        {
+          name: undefined,
+          power: DEFAULT_POWER_ENTITY,
+          primary: [
+            { type: "text", text: "Boiler" },
+            { type: "state" },
+            { type: "sensor", sensor: "power" },
+          ],
+          off_secondary: [{ type: "text", text: "Idle" }],
+        },
+        {
+          states: {
+            [DEFAULT_ENTITY_ID]: makeEntity(DEFAULT_ENTITY_ID, "unavailable", {
+              friendly_name: "Switcher Boiler",
+            }),
+          },
+        }
+      );
+
+      expect(text(card, "#name")).toBe("Boiler • unavailable");
+      expect(text(card, "#state")).toBe("unavailable");
+    });
+
+    it("titles the more-info dialog from a name-only primary line", async () => {
+      const titleFor = async (primary: unknown) => {
+        const dialog = document.createElement(
+          "switcher-boiler-more-info-dialog"
+        ) as SwitcherBoilerMoreInfoDialog;
+        dialog.hass = createMockHass();
+        dialog.config = createMockConfig({ name: undefined, primary });
+        dialog.open = true;
+        document.body.appendChild(dialog);
+        await dialog.updateComplete;
+        return (
+          dialog.shadowRoot!.querySelector("ha-dialog") as unknown as {
+            headerTitle: string;
+          }
+        ).headerTitle;
+      };
+
+      expect(await titleFor([{ type: "text", text: "Hot water" }])).toBe(
+        "Hot water"
+      );
+      expect(await titleFor([{ type: "state" }])).toBe("Switcher Boiler");
     });
   });
 

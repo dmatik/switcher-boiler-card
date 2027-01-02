@@ -38,39 +38,180 @@ describe("SwitcherBoilerCardEditor", () => {
     return editor;
   }
 
-  it("uses the entity_name selector for name, scoped to the selected entity", async () => {
-    const editor = await mountEditor();
-    const contentForm = editor.shadowRoot!.querySelector(
-      'ha-expansion-panel[data-section="content"] ha-form'
-    ) as unknown as { schema: Array<Record<string, any>> };
+  describe("primary and secondary information", () => {
+    const LINES = ["primary", "on_secondary", "off_secondary"];
+    type Form = HTMLElement & {
+      data: Record<string, any>;
+      schema: Array<Record<string, any>>;
+    };
 
-    expect(contentForm.schema.find((f) => f.name === "name")).toMatchObject({
-      selector: { entity_name: {} },
-      context: { entity: "entity" },
+    const contentForm = (editor: SwitcherBoilerCardEditor) =>
+      editor.shadowRoot!.querySelector(
+        'ha-expansion-panel[data-section="content"] ha-form'
+      ) as Form;
+
+    function change(
+      editor: SwitcherBoilerCardEditor,
+      value: Record<string, unknown>
+    ) {
+      contentForm(editor).dispatchEvent(
+        new CustomEvent("value-changed", {
+          detail: { value: { ...contentForm(editor).data, ...value } },
+        })
+      );
+    }
+
+    async function mountWithEvents(overrides: Record<string, unknown>) {
+      const editor = await mountEditor({ name: undefined, ...overrides });
+      const events: Array<Record<string, any>> = [];
+      editor.addEventListener("config-changed", (e) => {
+        events.push((e as CustomEvent).detail.config);
+      });
+      return { editor, events };
+    }
+
+    it("offers the three lines as reorderable chips that accept free text", async () => {
+      const { editor } = await mountWithEvents({
+        power: DEFAULT_POWER_ENTITY,
+      });
+      const fields = contentForm(editor).schema.filter((f) =>
+        LINES.includes(f.name)
+      );
+
+      expect(fields.map((f) => f.name)).toEqual(LINES);
+      for (const field of fields) {
+        expect(field.selector.select).toMatchObject({
+          multiple: true,
+          reorder: true,
+          custom_value: true,
+        });
+        expect(
+          field.selector.select.options.map((o: { value: string }) => o.value)
+        ).toEqual([
+          "___name:entity___",
+          "___name:device___",
+          "___name:area___",
+          "___name:floor___",
+          "___state___",
+          "___sensor:power___",
+        ]);
+      }
     });
-  });
 
-  it("passes composed name values through config-changed and removes name when cleared", async () => {
-    const editor = await mountEditor({ name: "Boiler" });
-    const events: Array<{ config: Record<string, any> }> = [];
-    editor.addEventListener("config-changed", (e) => {
-      events.push((e as CustomEvent).detail);
+    it("shows default chips for unset lines without changing the config", async () => {
+      const { editor, events } = await mountWithEvents({});
+
+      expect(contentForm(editor).data).toMatchObject({
+        primary: ["___name:entity___"],
+        on_secondary: ["___state___"],
+        off_secondary: ["___state___"],
+      });
+      expect(editor._config).not.toHaveProperty("primary");
+      expect(events).toHaveLength(0);
     });
 
-    const composed = [{ type: "device" }, { type: "text", text: "Hot water" }];
-    editor._valueChanged(
-      new CustomEvent("value-changed", {
-        detail: { value: { ...editor._config, name: composed } },
-      })
-    );
-    expect(events[0].config.name).toEqual(composed);
+    it("defaults the primary chips to device and entity when they differ", async () => {
+      const editor = await mountEditor({ name: undefined });
+      editor.hass = createMockHass({
+        formatEntityName: (_stateObj, name) =>
+          (name as { type: string }).type === "device" ? "Boiler" : "Switch",
+      });
+      await editor.updateComplete;
 
-    editor._valueChanged(
-      new CustomEvent("value-changed", {
-        detail: { value: { ...editor._config, name: undefined } },
-      })
-    );
-    expect(events[1].config).not.toHaveProperty("name");
+      expect(contentForm(editor).data.primary).toEqual([
+        "___name:device___",
+        "___name:entity___",
+      ]);
+    });
+
+    it("shows an old config as chips and saves it with the new keys", async () => {
+      const { editor, events } = await mountWithEvents({
+        name: "Boiler",
+        power: DEFAULT_POWER_ENTITY,
+        on_state_content: ["power"],
+      });
+      expect(contentForm(editor).data).toMatchObject({
+        primary: ["Boiler"],
+        on_secondary: ["___sensor:power___"],
+      });
+
+      change(editor, { icon: "mdi:fire" });
+
+      expect(events[0]).toMatchObject({
+        primary: "Boiler",
+        on_secondary: [{ type: "sensor", sensor: "power" }],
+        icon: "mdi:fire",
+      });
+      expect(events[0]).not.toHaveProperty("name");
+      expect(events[0]).not.toHaveProperty("on_state_content");
+    });
+
+    it("keeps an untouched line exactly as it was stored", async () => {
+      const primary = [{ type: "name", name: "parent_device" }];
+      const { editor, events } = await mountWithEvents({
+        primary,
+        off_secondary: [{ type: "sensor", sensor: "power" }],
+      });
+
+      change(editor, { icon: "mdi:fire" });
+
+      expect(events[0].primary).toEqual(primary);
+      expect(events[0].off_secondary).toEqual([
+        { type: "sensor", sensor: "power" },
+      ]);
+      expect(events[0]).not.toHaveProperty("on_secondary");
+    });
+
+    it("converts changed chips and free text to parts", async () => {
+      const { editor, events } = await mountWithEvents({});
+
+      change(editor, {
+        primary: ["___name:area___", "Hot water"],
+        on_secondary: [],
+      });
+
+      expect(events[0].primary).toEqual([
+        { type: "name", name: "area" },
+        { type: "text", text: "Hot water" },
+      ]);
+      expect(events[0].on_secondary).toEqual([]);
+      expect(events[0]).not.toHaveProperty("off_secondary");
+    });
+
+    it("removes a cleared sensor from every line, restoring the default if it empties", async () => {
+      const { editor, events } = await mountWithEvents({
+        power: DEFAULT_POWER_ENTITY,
+        icon_sensor: DEFAULT_TEMP_ENTITY,
+        primary: [
+          { type: "sensor", sensor: "power" },
+          { type: "sensor", sensor: "temperature" },
+        ],
+        on_secondary: [{ type: "sensor", sensor: "power" }],
+        off_secondary: [],
+      });
+
+      change(editor, { power: "" });
+
+      expect(events[0].primary).toEqual([
+        { type: "sensor", sensor: "temperature" },
+      ]);
+      expect(events[0]).not.toHaveProperty("on_secondary");
+      expect(events[0].off_secondary).toEqual([]);
+    });
+
+    it("keeps the lines when a timer checkbox changes", async () => {
+      const { editor, events } = await mountWithEvents({
+        off_secondary: [{ type: "text", text: "Idle" }],
+      });
+      const checkbox = editor.shadowRoot!.querySelector(
+        'input[type="checkbox"][value="90"]'
+      ) as HTMLInputElement;
+      checkbox.checked = true;
+      checkbox.dispatchEvent(new Event("change"));
+
+      expect(events[0].off_secondary).toEqual([{ type: "text", text: "Idle" }]);
+      expect(events[0]).not.toHaveProperty("primary");
+    });
   });
 
   it("setConfig defaults shutdown_time_format and auto_off_time_format to short and normalizes timer_values", () => {
@@ -207,16 +348,13 @@ describe("SwitcherBoilerCardEditor", () => {
 
     const baseContentNames = contentForm.schema.map((f) => f.name);
     expect(baseContentNames).toEqual([
-      "name",
+      "primary",
+      "on_secondary",
+      "off_secondary",
       "icon",
       "color",
-      "on_state_content",
-      "off_state_content",
     ]);
     expect(contentForm.schema.some((f) => f.type === "grid")).toBe(false);
-
-    const baseOnSelector = byContentName("on_state_content")?.selector?.select;
-    expect(baseOnSelector.options).toEqual([{ value: "state", label: "State" }]);
 
     // Populate shutdown_time, power, and icon_sensor -> state content & display fields appear in Content
     editor.setConfig(
@@ -231,11 +369,11 @@ describe("SwitcherBoilerCardEditor", () => {
 
     const withSensors = contentForm.schema.map((f) => f.name);
     expect(withSensors).toEqual([
-      "name",
+      "primary",
+      "on_secondary",
+      "off_secondary",
       "icon",
       "color",
-      "on_state_content",
-      "off_state_content",
       "shutdown_time_format",
       "color_thresholds",
       "temp_resolution",
@@ -249,17 +387,14 @@ describe("SwitcherBoilerCardEditor", () => {
       "icon_sensor",
     ]);
 
-    const onSelector = byContentName("on_state_content")?.selector?.select;
-    expect(onSelector).toMatchObject({
-      multiple: true,
-      reorder: true,
-      mode: "dropdown",
-    });
-    expect(onSelector.options.map((o: { value: string }) => o.value)).toEqual([
-      "state",
-      "shutdown_time",
-      "power",
-      "temperature",
+    const onSelector = byContentName("on_secondary")?.selector?.select;
+    expect(
+      onSelector.options.map((o: { value: string }) => o.value).slice(4)
+    ).toEqual([
+      "___state___",
+      "___sensor:shutdown_time___",
+      "___sensor:power___",
+      "___sensor:temperature___",
     ]);
 
     // Enable color_thresholds as well -> threshold grid appears in Content
@@ -282,98 +417,6 @@ describe("SwitcherBoilerCardEditor", () => {
     const withAutoOffOnly = contentForm.schema.map((f) => f.name);
     expect(withAutoOffOnly).toContain("auto_off_time_format");
     expect(withAutoOffOnly).not.toContain("shutdown_time_format");
-  });
-
-  it("prunes cleared sensors from on_state_content and off_state_content on value-changed", async () => {
-    const editor = await mountEditor({
-      shutdown_time: DEFAULT_SHUTDOWN_TIME_ENTITY,
-      auto_off: DEFAULT_AUTO_OFF_ENTITY,
-      current: DEFAULT_CURRENT_ENTITY,
-      on_state_content: ["shutdown_time", "current"],
-      off_state_content: ["auto_off", "current"],
-    });
-
-    const events: Array<{ config: Record<string, unknown> }> = [];
-    editor.addEventListener("config-changed", (e: Event) => {
-      events.push((e as CustomEvent).detail);
-    });
-
-    const haForm = editor.shadowRoot!.querySelector("ha-form")!;
-    haForm.dispatchEvent(
-      new CustomEvent("value-changed", {
-        detail: {
-          value: {
-            ...editor._config,
-            current: "",
-          },
-        },
-      })
-    );
-
-    expect(events).toHaveLength(1);
-    expect(events[0].config.on_state_content).toEqual(["shutdown_time"]);
-    expect(events[0].config.off_state_content).toEqual(["auto_off"]);
-  });
-
-  it("defaults state content fields to ['state'] and prevents removing the last remaining item", async () => {
-    const editor = await mountEditor({
-      power: DEFAULT_POWER_ENTITY,
-      on_state_content: [],
-    });
-
-    expect(editor._config.on_state_content).toEqual(["state"]);
-    expect(editor._config.off_state_content).toEqual(["state"]);
-
-    const events: Array<{ config: Record<string, unknown> }> = [];
-    editor.addEventListener("config-changed", (e: Event) => {
-      events.push((e as CustomEvent).detail);
-    });
-
-    const haForm = editor.shadowRoot!.querySelector("ha-form")!;
-
-    // Removing 'state' when another option is selected is allowed
-    haForm.dispatchEvent(
-      new CustomEvent("value-changed", {
-        detail: {
-          value: {
-            ...editor._config,
-            on_state_content: ["power"],
-          },
-        },
-      })
-    );
-    expect(events[0].config.on_state_content).toEqual(["power"]);
-
-    // Removing the last remaining item (or clearing the last selected sensor) falls back to ['state']
-    haForm.dispatchEvent(
-      new CustomEvent("value-changed", {
-        detail: {
-          value: {
-            ...editor._config,
-            on_state_content: [],
-            off_state_content: [],
-          },
-        },
-      })
-    );
-    expect(events[1].config.on_state_content).toEqual(["state"]);
-    expect(events[1].config.off_state_content).toEqual(["state"]);
-    expect(editor._config.on_state_content).toEqual(["state"]);
-    expect(editor._config.off_state_content).toEqual(["state"]);
-
-    // Clearing the only selected sensor from the Sensors panel falls back to ['state']
-    haForm.dispatchEvent(
-      new CustomEvent("value-changed", {
-        detail: {
-          value: {
-            ...editor._config,
-            power: "",
-            on_state_content: ["power"],
-          },
-        },
-      })
-    );
-    expect(events[2].config.on_state_content).toEqual(["state"]);
   });
 
   it("emits config-changed with sorted timer_values when checkboxes are toggled", async () => {
@@ -427,11 +470,11 @@ describe("SwitcherBoilerCardEditor", () => {
     expect(editor._computeLabelCallback({ name: "power" })).toBe(
       "Power (Optional)"
     );
-    expect(editor._computeLabelCallback({ name: "on_state_content" })).toBe(
-      "State content - On (Optional)"
+    expect(editor._computeLabelCallback({ name: "on_secondary" })).toBe(
+      "Secondary information - On (Optional)"
     );
-    expect(editor._computeLabelCallback({ name: "off_state_content" })).toBe(
-      "State content - Off (Optional)"
+    expect(editor._computeLabelCallback({ name: "off_secondary" })).toBe(
+      "Secondary information - Off (Optional)"
     );
     expect(editor._computeLabelCallback({ name: "icon_sensor" })).toBe(
       "Icon Sensor (Optional)"
@@ -447,6 +490,9 @@ describe("SwitcherBoilerCardEditor", () => {
     );
     expect(editor._computeLabelCallback({ name: "temp_resolution" })).toBe(
       "Temperature Resolution (Optional)"
+    );
+    expect(editor._computeLabelCallback({ name: "primary" })).toBe(
+      "Primary information (Optional)"
     );
     expect(editor._computeLabelCallback({ name: "color" })).toBe(
       "Color (Optional)"
@@ -472,8 +518,8 @@ describe("SwitcherBoilerCardEditor", () => {
     expect(editor._computeLabelCallback({ name: "auto_off" })).toBe(
       "כיבוי אוטומטי (Optional)"
     );
-    expect(editor._computeLabelCallback({ name: "on_state_content" })).toBe(
-      "תוכן המצב - פעיל (Optional)"
+    expect(editor._computeLabelCallback({ name: "on_secondary" })).toBe(
+      "מידע משני - פעיל (Optional)"
     );
     expect(editor._computeLabelCallback({ name: "icon_sensor" })).toBe(
       "חיישן אייקון (Optional)"
@@ -500,10 +546,10 @@ describe("SwitcherBoilerCardEditor", () => {
       'ha-expansion-panel[data-section="content"] ha-form'
     ) as unknown as { schema: Array<{ name: string; selector?: { select?: { options: Array<{ value: string; label: string }> } } }> };
     const onStateField = contentForm.schema.find(
-      (f) => f.name === "on_state_content"
+      (f) => f.name === "on_secondary"
     );
-    expect(onStateField?.selector?.select?.options[0]).toEqual({
-      value: "state",
+    expect(onStateField?.selector?.select?.options[4]).toEqual({
+      value: "___state___",
       label: "מצב",
     });
     expect(
@@ -572,6 +618,9 @@ describe("SwitcherBoilerCardEditor", () => {
     (editor as unknown as { hass: unknown }).hass = createMockHass({
       localize: () => "",
     });
+    expect(editor._computeLabelCallback({ name: "primary" })).toBe(
+      "Primary information (Optional)"
+    );
     expect(editor._computeLabelCallback({ name: "color" })).toBe(
       "Color (Optional)"
     );

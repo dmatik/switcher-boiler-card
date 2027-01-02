@@ -109,7 +109,7 @@ The card can be fully configured from HA UI Editor.
 | -------------------- | ------------------------------------------------------------------------------------- | -------------------------------- | ------------------------------- |
 | `type`               | `custom:switcher-boiler-card`                                                         | yes                              |                                 |
 | `entity`             | Switcher switch entity                                                                | yes                              |                                 |
-| `name`               | Card name. Either a custom string, or composed from entity parts (`entity`, `device`, `area`, `floor`) and text, like the Tile card. Leave empty to take the entity friendly name. | no | entity friendly name |
+| `primary`            | First line of the card. Text or a list of [parts](#primary-and-secondary-information). Leave unset for the entity friendly name; `[]` hides the line. | no | entity friendly name |
 | `icon`               | Card icon. Leave empty to take icon from entity.                                      | no                               | "mdi:waves"                     |
 | `color`              | Active ("On") accent color (HA color name, CSS color, or `state` to follow HA's switch state color). | no                | `red`                           |
 | `show_buttons`       | Show the bottom control button row. Set to `false` for a compact 1-row tile card.       | no                               | true                            |
@@ -120,29 +120,47 @@ The card can be fully configured from HA UI Editor.
 | `current`            | Electric current sensor entity (`device_class: current`).                             | no                               |                                 |
 | `power`              | Power consumption sensor entity (`device_class: power`).                              | no                               |                                 |
 | `icon_sensor`        | Icon Sensor entity. Displayed when Switcher is On and Off. Must be numeric.           | no                               |                                 |
-| `on_state_content`   | Ordered list of fields to display when On (`state`, `shutdown_time`, `auto_off`, `current`, `power`, `temperature`). Falls back to `On` when omitted or empty. | no | `["state"]` |
-| `off_state_content`  | Ordered list of fields to display when Off (`state`, `shutdown_time`, `auto_off`, `current`, `power`, `temperature`). Falls back to `Off` when omitted or empty. | no | `["state"]` |
+| `on_secondary`       | Second line while On. Same format as `primary`.                                       | no                               | state                           |
+| `off_secondary`      | Second line while Off. Same format as `primary`.                                      | no                               | state                           |
 | `color_thresholds`   | temperature color thresholds for icon sensor.                                         | no                               | false                           |
 | `cold_threshold`     | Cold threshold upper limit.                                                           | no                               | 20                              |
 | `hot_threshold`      | Hot threshold lower limit.                                                            | no                               | 50                              |
 | `temp_resolution`    | Temperature resolution for decimal digits (0, 1 or 2).                                | no                               | 1                               |
 | `timer_values`       | List of values for timer in minutes (from 1 to 150).                                  | no                               | 15, 30, 45, 60                  |
 
-Composed `name` example: the area name followed by custom text, e.g. "Garage Boiler":
+### Primary and secondary information
+
+Like the Tile card in Home Assistant 2027.1, both lines accept any mix of these parts. It works on every supported Home Assistant version.
+
+| Part | YAML |
+| --- | --- |
+| Entity, device, area or floor name | `{ type: name, name: entity }` (`device`, `area`, `floor`) |
+| Switch state | `{ type: state }` |
+| A configured boiler sensor | `{ type: sensor, sensor: power }` (`shutdown_time`, `auto_off`, `current`, `power`, `temperature`) |
+| Your own text | `{ type: text, text: Boiler }` |
+
+A plain string is shown as is (`primary: Boiler`). A part with no value is skipped. In the visual editor, pick parts from the list or type your own text, and drag the chips to reorder them.
+
+Example: the area name followed by custom text, e.g. "Garage Boiler":
 
 ```yaml
-name:
-  - type: area
+primary:
+  - type: name
+    name: area
   - type: text
     text: Boiler
 ```
+
+#### Cards made with `name` and `state_content`
+
+`name`, `on_state_content` and `off_state_content` are still supported, and existing cards look the same. When you edit such a card in the visual editor, it is saved with `primary`, `on_secondary` and `off_secondary`. If a card has both the old and the new key, the new one is used. Versions of this card up to 3.1.5 do not read the new keys.
 
 Example:
 
 ```yaml
 type: custom:switcher-boiler-card
 entity: switch.switcher_touch_d54f
-name: Boiler
+primary: Boiler
 icon: mdi:waves
 show_buttons: true
 shutdown_time: sensor.switcher_touch_d54f_shutdown_time
@@ -152,12 +170,16 @@ auto_off_time_format: short
 current: sensor.switcher_touch_d54f_current
 power: sensor.switcher_touch_d54f_power
 icon_sensor: sensor.switcher_water_temperature
-on_state_content:
-  - shutdown_time
-  - power
-  - current
-off_state_content:
-  - auto_off
+on_secondary:
+  - type: sensor
+    sensor: shutdown_time
+  - type: sensor
+    sensor: power
+  - type: sensor
+    sensor: current
+off_secondary:
+  - type: sensor
+    sensor: auto_off
 color_thresholds: true
 cold_threshold: 20
 hot_threshold: 50
@@ -180,6 +202,17 @@ npm run start:hass
 ```
 
 Once it's done, go to Home Assistant instance [http://localhost:8123](http://localhost:8123) and start configuration.
+
+#### Pre-release Home Assistant
+
+To try a Home Assistant release before it is out, stop the stable container first (they use the same ports), then run one of:
+
+| Version | Download the newest image | Start |
+| --- | --- | --- |
+| Beta | `npm run pull:hass:beta` | `npm run start:hass:beta` |
+| Nightly (`dev`) | `npm run pull:hass:dev` | `npm run start:hass:dev` |
+
+The first start copies `.hass_dev` to `.hass_run/beta` or `.hass_run/dev`, so your login and dashboards carry over and the stable database is never upgraded. Delete that folder to copy again. These commands also work on Windows.
 
 #### Windows Users
 

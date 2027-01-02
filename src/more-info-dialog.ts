@@ -16,7 +16,6 @@ import type { HomeAssistant, LovelaceCardConfig } from "./types";
 import {
   callBoilerServiceOnce,
   COLD_THRESHOLD_COLOR,
-  computeDisplayName,
   computeThresholdColor,
   computeTileColor,
   DEFAULT_COLD_THRESHOLD,
@@ -29,6 +28,7 @@ import {
   isValidTimerMinutes,
   trimTrailingDecimalZeros,
 } from "./utils";
+import { computeCardName, migrateCardConfig } from "./entity-content";
 
 type MoreInfoView = "info" | "history" | "settings" | "related";
 
@@ -169,7 +169,11 @@ export class SwitcherBoilerMoreInfoDialog extends LitElement {
     }
 
     const displayName =
-      computeDisplayName(this.hass, entityState, this.config.name) || "Boiler";
+      computeCardName(
+        this.hass,
+        entityState,
+        migrateCardConfig(this.config).primary
+      ) || "Boiler";
     const isUnavailable =
       entityState.state === "unavailable" || entityState.state === "unknown";
     const isOn = !isUnavailable && entityState.state === "on";

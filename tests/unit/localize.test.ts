@@ -104,32 +104,54 @@ describe("localization", () => {
       );
     });
 
-    it("builds composite on_state_content and off_state_content from HA when both parts exist", () => {
+    it.each([
+      ["he", he],
+      ["ru", ru],
+    ])(
+      "keeps local %s line labels when HA only has English for them",
+      (language, translations) => {
+        const hass = createMockHass({
+          language,
+          localize: () => "English from HA",
+        });
+        for (const key of [
+          "primary",
+          "on_secondary",
+          "off_secondary",
+          "name_entity",
+          "name_device",
+          "name_area",
+          "name_floor",
+        ] as LocalizeKey[]) {
+          expect(localizeField(hass, key)).toBe(translations[key]);
+        }
+      }
+    );
+
+    it("builds the secondary labels from HA when both parts exist", () => {
       const hass = createMockHass({
-        language: "ru",
+        language: "de",
         localize: (key: string) => {
           const map: Record<string, string> = {
-            "ui.panel.lovelace.editor.card.tile.state_content": "Содержимое",
+            "ui.panel.lovelace.editor.card.tile.secondary": "Вторая",
             "component.switch.entity_component._.state.on": "Вкл",
             "component.switch.entity_component._.state.off": "Выкл",
           };
           return map[key] ?? "";
         },
       });
-      expect(localizeField(hass, "on_state_content")).toBe("Содержимое - Вкл");
-      expect(localizeField(hass, "off_state_content")).toBe("Содержимое - Выкл");
+      expect(localizeField(hass, "on_secondary")).toBe("Вторая - Вкл");
+      expect(localizeField(hass, "off_secondary")).toBe("Вторая - Выкл");
     });
 
-    it("falls back to local composite strings if either HA part is missing", () => {
+    it("falls back to local secondary labels on Home Assistant without them", () => {
       const hass = createMockHass({
         language: "ru",
         localize: (key: string) =>
-          key === "ui.panel.lovelace.editor.card.tile.state_content"
-            ? "Содержимое"
-            : "",
+          key === "component.switch.entity_component._.state.on" ? "Вкл" : "",
       });
-      expect(localizeField(hass, "on_state_content")).toBe(ru.on_state_content);
-      expect(localizeField(hass, "off_state_content")).toBe(ru.off_state_content);
+      expect(localizeField(hass, "on_secondary")).toBe(ru.on_secondary);
+      expect(localizeField(hass, "off_secondary")).toBe(ru.off_secondary);
     });
   });
 

@@ -4,16 +4,27 @@ import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import styles from "./card.styles";
 import type { HassEntity } from "home-assistant-js-websocket";
-import type { HomeAssistant, LovelaceCardConfig } from "./types";
+import type {
+  ContentPart,
+  HomeAssistant,
+  LineContent,
+  LovelaceCardConfig,
+} from "./types";
 import {
   areTileElementsLoaded,
   ensureTileElementsLoaded,
 } from "./ha-tile-loader";
 import { localizeField, localizeTimerAction } from "./localize";
 import {
+  computeCardName,
+  isHiddenLine,
+  type LineSegment,
+  migrateCardConfig,
+  resolveLine,
+} from "./entity-content";
+import {
   callBoilerServiceOnce,
   computeThresholdColor,
-  computeDisplayName,
   computeTileColor,
   DEFAULT_COLD_THRESHOLD,
   DEFAULT_HOT_THRESHOLD,
@@ -172,37 +183,48 @@ export class SwitcherBoilerCard extends LitElement {
     );
   }
 
-  private _buildDisplayStateParts(
+  private _formatContentPart(
+    part: ContentPart,
     entityState: HassEntity,
     isOn: boolean,
-    isUnavailable: boolean
-  ): string[] {
-    if (isUnavailable) {
-      return [
-        this.hass.formatEntityState?.(entityState) ||
-          this.hass.localize(`state.default.${entityState.state}`) ||
-          entityState.state,
-      ];
+    unavailableText: string | null
+  ): string | null {
+    if (part.type === "state") {
+      return unavailableText ?? this._formatSwitchState(entityState, isOn);
     }
+    if (part.type !== "sensor" || unavailableText !== null) return null;
+    return this._formatStateContentItem(part.sensor, entityState, isOn);
+  }
 
-    const rawItems = isOn
-      ? this.config.on_state_content
-      : this.config.off_state_content;
-    const items: string[] = Array.isArray(rawItems)
-      ? rawItems
-      : typeof rawItems === "string" && rawItems
-        ? [rawItems]
-        : [];
+  private _formatUnavailable(entityState: HassEntity): string {
+    return (
+      this.hass.formatEntityState?.(entityState) ||
+      this.hass.localize(`state.default.${entityState.state}`) ||
+      entityState.state
+    );
+  }
 
-    const parts = items
-      .map((item) => this._formatStateContentItem(item, entityState, isOn))
-      .filter((value): value is string => Boolean(value));
+  // Returns the segments of a card line, or null when the line is hidden.
+  private _resolveCardLine(
+    content: LineContent | undefined,
+    entityState: HassEntity,
+    isOn: boolean,
+    unavailableText: string | null
+  ): LineSegment[] | null {
+    if (isHiddenLine(content)) return null;
+    return resolveLine(content, {
+      hass: this.hass,
+      stateObj: entityState,
+      formatValue: (part) =>
+        this._formatContentPart(part, entityState, isOn, unavailableText),
+      defaultParts: [{ type: "state" }],
+    });
+  }
 
-    if (parts.length === 0) {
-      parts.push(this._formatSwitchState(entityState, isOn));
-    }
-
-    return parts;
+  private _renderSegments(segments: LineSegment[]) {
+    return segments.map(
+      ({ separator, value }) => html`${separator}<bdi>${value}</bdi>`
+    );
   }
 
   static getConfigElement() {
@@ -243,7 +265,7 @@ export class SwitcherBoilerCard extends LitElement {
 
     return {
       type: "custom:switcher-boiler-card",
-      name: { type: "entity" },
+      primary: [{ type: "name", name: "entity" }],
       entity: defaultEntity,
       icon: "",
       shutdown_time: discovered.shutdown_time ?? "",
@@ -253,8 +275,8 @@ export class SwitcherBoilerCard extends LitElement {
       current: discovered.current ?? "",
       power: discovered.power ?? "",
       icon_sensor: "",
-      on_state_content: [DEFAULT_STATE_CONTENT],
-      off_state_content: [DEFAULT_STATE_CONTENT],
+      on_secondary: [{ type: "state" }],
+      off_secondary: [{ type: "state" }],
       color_thresholds: false,
       cold_threshold: 20,
       hot_threshold: 50,
@@ -309,7 +331,7 @@ export class SwitcherBoilerCard extends LitElement {
       tempResolution = parsedResolution;
     }
 
-    const normalizedConfig: LovelaceCardConfig = { ...config };
+    const normalizedConfig = migrateCardConfig(config);
     if (
       config.cold_threshold !== undefined &&
       config.cold_threshold !== null &&
@@ -343,7 +365,7 @@ export class SwitcherBoilerCard extends LitElement {
       return nothing;
     }
 
-    const { name, icon, entity } = this.config;
+    const { primary, icon, entity } = this.config;
     const entityState = getEntityState(this.hass, entity);
     if (!entityState) {
       return html`
@@ -356,7 +378,8 @@ export class SwitcherBoilerCard extends LitElement {
     const hotThreshold: number = this.config.hot_threshold ?? DEFAULT_HOT_THRESHOLD;
     const tempResolution: number = this.config.temp_resolution ?? 1;
 
-    const displayName = computeDisplayName(this.hass, entityState, name) || "Boiler";
+    const cardName =
+      computeCardName(this.hass, entityState, primary) || "Boiler";
     const isUnavailable = this._isEntityUnavailable(entityState);
     const isOn = !isUnavailable && entityState.state === "on";
     const displayIcon = icon || entityState.attributes?.icon || "mdi:waves";
@@ -398,19 +421,39 @@ export class SwitcherBoilerCard extends LitElement {
           ? "resolution-2"
           : "resolution-1";
 
-    const displayStateParts = this._buildDisplayStateParts(
-      entityState,
-      isOn,
-      isUnavailable
-    );
+    const unavailableText = isUnavailable
+      ? this._formatUnavailable(entityState)
+      : null;
+
+    // A configured line with nothing to show falls back to the name or state.
+    let primaryLine =
+      primary === undefined
+        ? []
+        : this._resolveCardLine(primary, entityState, isOn, unavailableText);
+    if (primaryLine?.length === 0) {
+      primaryLine = [{ separator: "", value: cardName }];
+    }
+
+    const secondary = isOn
+      ? this.config.on_secondary
+      : this.config.off_secondary;
+    let secondaryLine =
+      unavailableText !== null && !isHiddenLine(secondary)
+        ? [{ separator: "", value: unavailableText }]
+        : this._resolveCardLine(secondary, entityState, isOn, null);
+    if (secondaryLine?.length === 0) {
+      secondaryLine = [
+        { separator: "", value: this._formatSwitchState(entityState, isOn) },
+      ];
+    }
     const fixedInfoHeight =
       this.layout === "grid" && this.config.grid_options?.rows !== "auto";
     const iconBaseLabel =
-      iconSensorState?.attributes?.friendly_name || displayName;
+      iconSensorState?.attributes?.friendly_name || cardName;
     const iconUnit = iconSensorState?.attributes?.unit_of_measurement || "°";
     const iconAccessibleLabel = isIconSensor
       ? `${iconBaseLabel}: ${formattedIconTemp}${iconUnit}`
-      : displayName;
+      : cardName;
     const timerDurationLabel = formatUnit(
       Number(this.timerValue),
       "minute",
@@ -422,7 +465,7 @@ export class SwitcherBoilerCard extends LitElement {
         style=${styleMap(cardStyle)}
         class=${classMap({ active: isOn })}
         role="group"
-        aria-labelledby="name"
+        aria-label=${cardName}
       >
         <ha-tile-container
           .featurePosition=${"bottom"}
@@ -450,11 +493,16 @@ export class SwitcherBoilerCard extends LitElement {
           </ha-tile-icon>
 
           <ha-tile-info slot="info">
-            <span slot="primary" class="primary" id="name">${displayName}</span>
-            <span slot="secondary" id="state">${displayStateParts.map(
-              (part, index) =>
-                html`${index > 0 ? " • " : nothing}<bdi>${part}</bdi>`
-            )}</span>
+            ${primaryLine
+              ? html`<span slot="primary" class="primary" id="name"
+                  >${this._renderSegments(primaryLine)}</span
+                >`
+              : nothing}
+            ${secondaryLine
+              ? html`<span slot="secondary" id="state"
+                  >${this._renderSegments(secondaryLine)}</span
+                >`
+              : nothing}
           </ha-tile-info>
 
           ${this._showButtons()
